@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>Log in — novaus</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <script src="assets/glass-slab-logo.js" defer></script>
+
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #121212;
+      --surface-hover: #1a1a1a;
+      --border: #242424;
+      --border-hover: #363636;
+      --border-focus: #666666;
+      --text: #ededed;
+      --text-secondary: #8a8a8e;
+      --text-muted: #5c5c60;
+      --accent: #ededed;
+      --accent-hover: #ffffff;
+      --accent-text: #0a0a0a;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    }
+
+    body {
+      display: flex;
+      min-height: 100vh;
+      min-height: 100dvh;
+      flex-direction: column;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 28px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 500 13px/1 'JetBrains Mono', monospace;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      transition: opacity 0.15s ease;
+    }
+
+    .brand:hover {
+      opacity: 0.8;
+    }
+
+    .brand-mark {
+      color: var(--text-secondary);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .back-link:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .back-link svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Main */
+    .main {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px 56px;
+    }
+
+    .auth-box {
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .auth-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .auth-logo {
+      margin-bottom: 8px;
+    }
+
+    /* Glass Slab Logo (ReactDrops Component License 1.0) */
+    .glass-slab-logo {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--glass-slab-background, #fff);
+      container-type: size;
+    }
+    .glass-slab-logo > canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+    .glass-slab-logo[data-glass-slab-ready='true'] > canvas {
+      opacity: 1;
+    }
+    .glass-slab-logo-fallback {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: calc(var(--glass-slab-scale, 0.75) * min(100cqw, 100cqh));
+      height: calc(var(--glass-slab-scale, 0.75) * min(100cqw, 100cqh));
+      object-fit: contain;
+    }
+
+    .auth-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.3;
+      letter-spacing: -0.025em;
+    }
+
+    /* OAuth buttons */
+    .oauth-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .oauth-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      font: 500 13px/1 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .oauth-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+
+    .oauth-btn:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .oauth-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Form */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field-group + .field-group {
+      margin-top: 14px;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #c8c8cc;
+    }
+
+    .forgot-link {
+      font-size: 12px;
+      color: var(--text-secondary);
+      transition: color 0.15s ease;
+    }
+
+    .forgot-link:hover {
+      color: var(--text);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      font: 400 14px/1 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input--password {
+      padding-right: 38px;
+    }
+
+    .input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .input:hover {
+      border-color: var(--border-hover);
+    }
+
+    .input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+    }
+
+    .input:-webkit-autofill {
+      -webkit-text-fill-color: var(--text);
+      box-shadow: 0 0 0 1000px var(--surface) inset;
+      transition: background-color 9999s ease-out;
+    }
+
+    .toggle-pass {
+      position: absolute;
+      right: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .toggle-pass:hover {
+      color: var(--text);
+    }
+
+    .toggle-pass svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    /* Submit */
+    .submit-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 40px;
+      margin-top: 18px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: var(--accent-text);
+      font: 500 13px/1 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .submit-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .submit-btn:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .submit-btn.is-loading .submit-label {
+      opacity: 0.55;
+    }
+
+    .submit-btn.is-loading::after {
+      content: "";
+      width: 13px;
+      height: 13px;
+      margin-left: 8px;
+      border: 1.5px solid rgba(10, 10, 10, 0.25);
+      border-top-color: #0a0a0a;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+    }
+
+    /* Status */
+    .status {
+      min-height: 18px;
+      margin: 12px 0 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--danger);
+      text-align: center;
+    }
+
+    .status[data-tone="ok"] {
+      color: var(--ok);
+    }
+
+    .status[data-tone="info"] {
+      color: var(--text-secondary);
+    }
+
+    /* Footnote */
+    .signup-row {
+      margin: 18px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .signup-row a {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .signup-row a:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .page-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .page-footer a {
+      transition: color 0.15s ease;
+    }
+
+    .page-footer a:hover {
+      color: var(--text-secondary);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+      .topbar { padding: 16px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="novaus-v2.html" class="brand" aria-label="novaus — home">
+      <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+      <span>novaus</span>
+    </a>
+    <a href="novaus-v2.html" class="back-link">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M9.5 3.5 5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>Back</span>
+    </a>
+  </header>
+
+  <main class="main">
+    <section class="auth-box" aria-labelledby="login-title">
+      <div class="auth-head">
+        <div class="auth-logo" style="width: min(240px, calc(100vw - 40px)); height: 240px;" data-glass-slab-logo data-options='{"slabs":17,"elevation":5,"backgroundColor":"#0a0a0a","lightColor":"#ffffff","ambient":0.2,"exposure":1.2,"colors":["#e2e3e6","#f1f2f4","#c9ccd1","#ffffff","#a9adb5"]}' role="img" aria-label="novaus logo"></div>
+        <h1 id="login-title" class="auth-title">Log in to novaus</h1>
+      </div>
+
+      <div class="oauth-stack">
+        <button type="button" class="oauth-btn" data-provider="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+          </svg>
+          <span>Continue with GitHub</span>
+        </button>
+
+        <button type="button" class="oauth-btn" data-provider="Google">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5.04c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.77 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.87 6.16-4.87Z" />
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z" />
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18A10.97 10.97 0 0 0 1 12c0 1.78.43 3.45 1.18 4.93l3.66-2.84Z" />
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23Z" />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+      </div>
+
+      <div class="divider">or</div>
+
+      <form id="login-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="login-email">Email</label>
+          <div class="input-wrap">
+            <input
+              id="login-email"
+              class="input"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              placeholder="you@domain.com"
+              required
+              autofocus
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="label-row">
+            <label class="field-label" for="login-password">Password</label>
+            <a href="#reset" class="forgot-link" id="forgot-link">Forgot password?</a>
+          </div>
+          <div class="input-wrap">
+            <input
+              id="login-password"
+              class="input input--password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-pass"
+              id="toggle-pass"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg id="eye-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M1.5 8s2.3-4 6.5-4 6.5 4 6.5 4-2.3 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                <circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button id="login-submit" class="submit-btn" type="submit">
+          <span class="submit-label">Sign in</span>
+        </button>
+
+        <p id="login-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+
+      <p class="signup-row">
+        Don't have an account? <a href="#signup" id="signup-link">Sign up</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <a href="#terms">Terms</a>
+    <a href="#privacy">Privacy</a>
+  </footer>
+
+  <script>
+    (() => {
+      const form = document.getElementById('login-form');
+      const email = document.getElementById('login-email');
+      const password = document.getElementById('login-password');
+      const submit = document.getElementById('login-submit');
+      const status = document.getElementById('login-status');
+      const togglePass = document.getElementById('toggle-pass');
+
+      const setStatus = (message, tone = 'error') => {
+        status.textContent = message;
+        if (tone === 'error') status.removeAttribute('data-tone');
+        else status.dataset.tone = tone;
+      };
+
+      togglePass.addEventListener('click', () => {
+        const isPassword = password.type === 'password';
+        password.type = isPassword ? 'text' : 'password';
+        togglePass.setAttribute('aria-pressed', String(isPassword));
+        togglePass.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+      });
+
+      document.querySelectorAll('.oauth-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setStatus(`Redirecting to ${btn.dataset.provider}…`, 'info');
+        });
+      });
+
+      form.addEventListener('input', () => {
+        if (status.dataset.tone !== 'ok') setStatus('');
+      });
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+        const passwordValid = password.value.length > 0;
+
+        if (!emailValid || !passwordValid) {
+          setStatus(
+            !emailValid && !passwordValid
+              ? 'Enter your email and password.'
+              : !emailValid ? 'Enter a valid email address.' : 'Enter your password.'
+          );
+          (!emailValid ? email : password).focus();
+          return;
+        }
+
+        // Demo auth: replace with your real sign-in request.
+        setStatus('');
+        submit.disabled = true;
+        submit.classList.add('is-loading');
+
+        window.setTimeout(() => {
+          submit.classList.remove('is-loading');
+          setStatus('Signed in.', 'ok');
+          window.setTimeout(() => {
+            window.location.href = 'novaus-v2.html';
+          }, 600);
+        }, 650);
+      });
+    })();
+  </script>
+</body>
+</html>

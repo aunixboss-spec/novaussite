@@ -1,0 +1,4398 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>novaus — A coding agent for your codebase</title>
+
+  <!-- Fonts: Core UI + Brand Specimen Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Lato:wght@400;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600&family=Rubik:wght@400;500;600&family=Source+Code+Pro:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/@fontsource-variable/google-sans/index.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wght@400..700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/@fontsource-variable/monaspace-neon/index.min.css" rel="stylesheet" />
+<link href="assets/radial-echo.css?v=1" rel="stylesheet" />
+<link href="assets/fractal-glass.css?v=1" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#000000',
+            ice: '#dce4ff',
+            silver: '#f2f2f5',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('assets/fonts/orbitron-700.woff2') format('woff2');
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #000000;
+      color: #f2f2f5;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Fixed 3D WebGL Canvas */
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Subtle radial vignette so edges merge cleanly into pure #000000 */
+    .vignette-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.56) 64%, #000000 94%);
+    }
+
+    /* Fine analog monochrome film grain */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.028;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Primary ice-white/lavender button */
+    .btn-ice {
+      background-color: #dbe3ff;
+      color: #050507;
+      border: 1px solid #dbe3ff;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-ice:hover {
+      background-color: #ffffff;
+      border-color: #ffffff;
+      box-shadow: 0 0 26px rgba(219, 227, 255, 0.26);
+    }
+
+    /* Secondary dark glass button */
+    .btn-dark {
+      background-color: rgba(0, 0, 0, 0.62);
+      color: #f2f2f5;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-dark:hover {
+      background-color: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Permanent ice highlight — same palette as text selection (#dbe3ff + black).
+       inline-block + nowrap: the phrase never splits across lines, so the
+       highlight is always one clean, evenly padded rectangle */
+    .hl {
+      display: inline-block;
+      background-color: #dbe3ff;
+      color: #050507;
+      padding: 0.06em 0.3em;
+      border-radius: 2px;
+      white-space: nowrap;
+      line-height: 1.2;
+      vertical-align: baseline;
+    }
+
+    .hero-word-roll {
+      display: inline-flex;
+      height: 56px;
+      align-items: center;
+      gap: 7px;
+      margin-top: 16px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: rgba(242,242,245,.74);
+      font: 400 clamp(28px, 3.4vw, 42px)/1 'Inter', sans-serif;
+      cursor: pointer;
+    }
+    .hero-word-roll:focus-visible { outline: 1px solid rgba(219,227,255,.7); outline-offset: 5px; border-radius: 2px; }
+    .hero-roll-slot { position: relative; display: block; height: 1.3em; overflow: hidden; color: #f2f2f5; font-weight: 500; text-align: left; }
+    .hero-roll-word { position: absolute; top: 50%; left: 0; display: flex; height: 1em; align-items: center; transform: translateY(-50%); line-height: 1; white-space: nowrap; }
+    .hero-roll-char { display: inline-block; line-height: 1; will-change: transform, opacity; }
+    .focus-goo-button {
+      display: flex;
+      align-items: center;
+      gap: .3em;
+      margin-top: 24px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #f2f2f5;
+      font: 500 clamp(20px, 2.4vw, 28px)/1.2 'Inter', sans-serif;
+      letter-spacing: -.025em;
+      text-align: left;
+      cursor: pointer;
+    }
+    .focus-goo-button:focus-visible { outline: 1px solid rgba(219,227,255,.7); outline-offset: 6px; border-radius: 2px; }
+    .focus-goo-slot { position: relative; display: block; width: 7ch; height: 1.2em; color: #dbe3ff; }
+    .focus-goo-slot.is-melting { filter: url(#focus-goo-melt); }
+    .focus-goo-word { position: absolute; inset: 0; display: grid; align-items: center; justify-items: start; white-space: nowrap; will-change: filter, opacity; }
+    @media (max-width: 720px) { .focus-goo-button { margin-top: 20px; font-size: 22px; } }
+
+    /* Local by default — copy split around the fixed crystal */
+    .focus-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(24px, 5vw, 48px);
+      width: 100%;
+    }
+    .focus-copy { position: relative; z-index: 1; }
+    @media (min-width: 768px) {
+      .focus-stage {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: clamp(20px, 3.5vw, 56px);
+      }
+      .focus-copy-left { max-width: 30rem; }
+      .focus-copy-right { grid-column: 3; justify-self: end; max-width: 21rem; }
+    }
+
+    /* Preloader circular stroke animation */
+    @keyframes progressRing {
+      0% {
+        stroke-dashoffset: 251.2;
+      }
+      100% {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .preloader-circle {
+      stroke-dasharray: 251.2;
+      stroke-dashoffset: 251.2;
+      animation: progressRing 0.8s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+    }
+
+    /* Terminal preview follows the compact prompt treatment from the reference. */
+    .terminal-screen { background: #0a0a0c; }
+    .terminal-activity {
+      position: absolute;
+      top: 38%;
+      left: 0;
+      width: 100%;
+      color: #e6e6e8;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .terminal-command-panel {
+      position: relative;
+      min-height: 108px;
+      margin-left: 23%;
+      padding: 16px 16px 12px 24px;
+      background: #1f1f20;
+    }
+    .terminal-command-panel::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -7px;
+      width: 1px;
+      background: #6fa4f7;
+    }
+    .terminal-cursor {
+      display: block;
+      width: 12px;
+      height: 24px;
+      margin-bottom: 22px;
+      background: #e8e8ea;
+    }
+    .terminal-command-line {
+      overflow: hidden;
+      font-size: clamp(12px, 1.5vw, 18px);
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .terminal-command-name { color: #75a8fa; }
+    .terminal-command-separator { padding: 0 7px; color: #77777e; }
+    .terminal-status {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 0 0 23%;
+      padding-left: 0;
+      font-size: clamp(11px, 1.35vw, 16px);
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .terminal-progress-track {
+      position: relative;
+      display: block;
+      width: 76px;
+      height: 8px;
+      flex: 0 0 76px;
+      overflow: hidden;
+      background: radial-gradient(circle, #454b54 1.3px, transparent 1.5px) left center / 9px 8px repeat-x;
+    }
+    .terminal-progress-bar {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(90deg, #416f9f 0 8px, transparent 8px 10px);
+      clip-path: inset(0 100% 0 0);
+      animation: terminalProgressFill .48s steps(8, end) infinite alternate;
+    }
+    .terminal-progress-lead {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      background: #78b5ff;
+      animation: terminalProgressLead .48s steps(8, end) infinite alternate;
+    }
+    @keyframes terminalProgressFill {
+      to { clip-path: inset(0 0 0 0); }
+    }
+    @keyframes terminalProgressLead {
+      to { transform: translateX(68px); }
+    }
+    .terminal-status-key { color: #e2e2e4; }
+    .terminal-status-hint { color: #77777e; }
+    @media (prefers-reduced-motion: reduce) {
+      .terminal-progress-bar, .terminal-progress-lead { animation: none; }
+      .terminal-progress-bar { clip-path: inset(0 40% 0 0); }
+      .terminal-progress-lead { transform: translateX(36px); }
+    }
+
+    /* Desktop card — Thinking Sphere canvas */
+    .desktop-sphere-wrap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .desktop-sphere-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+      color: #f2f2f5;
+    }
+    .desktop-sphere-wrap canvas:active { cursor: grabbing; }
+
+    /* Section content stays visible on direct hash loads and fast scrolls. */
+    .reveal {
+      opacity: 1;
+      transform: none;
+    }
+
+    #hero, #workbench, #providers, #focus, #workflow, #get-started {
+      scroll-margin-top: 88px;
+    }
+
+    /* Custom minimal scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #222226;
+      border-radius: 3px;
+    }
+
+    /* Research workspace feature section */
+    #workflow { position: relative; isolation: isolate; color: #f2f2f5; }
+    #workflow::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 100vw;
+      transform: translateX(-50%);
+      background: linear-gradient(
+        180deg,
+        rgba(5, 5, 6, 0) 0,
+        rgba(5, 5, 6, 0) 160px,
+        #050506 280px,
+        #050506 calc(100% - 160px),
+        rgba(5, 5, 6, 0) 100%
+      );
+    }
+    .workflow-demo {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      align-items: center;
+      gap: clamp(32px, 3.6vw, 48px);
+      min-height: 280px;
+      margin-top: 48px;
+    }
+    #workflow h2 { font-size: clamp(38px, 3.1vw, 52px); }
+    .lens-paragraph {
+      position: relative;
+      width: min(100%, 920px);
+      height: 160px;
+      margin: 28px auto 16px;
+      overflow: hidden;
+      touch-action: pan-y;
+      cursor: default;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .lens-paragraph:focus-visible { outline: 1px solid rgba(255,255,255,.32); outline-offset: -2px; border-radius: 8px; }
+    .lens-paragraph-word {
+      position: absolute;
+      top: 0;
+      left: 0;
+      color: #f2f2f5;
+      font: 400 16px/1 'Inter', sans-serif;
+      letter-spacing: -.005em;
+      white-space: pre;
+      transform-origin: 0 50%;
+      will-change: transform, opacity;
+    }
+    .wf-library, .workflow-chat { min-width: 0; }
+    .wf-skeleton { display: block; height: 14px; border-radius: 4px; background: linear-gradient(90deg, #171719, #202023); }
+    .wf-library-top { display: flex; gap: 15px; padding: 0 5px 17px; }
+    .wf-library-top .wf-skeleton:first-child { width: 120px; }
+    .wf-library-top .wf-skeleton:last-child { width: 67px; }
+    .wf-paper-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #b9b9c0; font-size: 16px; }
+    .wf-paper-table th, .wf-paper-table td {
+      height: 44px;
+      padding: 0 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wf-paper-table th { height: 40px; color: #888890; font-weight: 400; }
+    .wf-paper-table th:first-child, .wf-paper-table td:first-child { width: 52%; }
+    .wf-paper-table th:nth-child(2), .wf-paper-table td:nth-child(2) { width: 26%; }
+    .wf-paper-table th:last-child, .wf-paper-table td:last-child { width: 22%; }
+    .wf-paper-row { color: #f2f2f5; }
+    .wf-check {
+      display: inline-flex;
+      width: 17px;
+      height: 17px;
+      margin-right: 7px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      background: #f2f2f5;
+      color: #080809;
+      font-size: 12px;
+      font-weight: 600;
+      vertical-align: -2px;
+    }
+    .wf-paper-table .wf-muted-row td { height: 48px; color: transparent; border-color: rgba(255, 255, 255, 0.055); }
+    .wf-paper-table .wf-muted-row .wf-skeleton { height: 14px; }
+    .marker-demo { position: relative; isolation: isolate; overflow: hidden; display: flex; min-height: 420px; align-items: center; justify-content: center; width: 100vw; margin: 0 0 40px calc(50% - 50vw); padding: 48px 24px; color: #f4f4f5; background: transparent; }
+    .marker-paper-texture {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .marker-demo-inner { position: relative; z-index: 1; width: min(100%, 576px); margin: 0 auto; }
+    .marker-canvas { position: relative; z-index: 1; isolation: isolate; }
+    .marker-copy { position: relative; z-index: 1; }
+    .marker-copy h3 { margin: 0; font-size: clamp(28px, 3vw, 38px); font-weight: 600; line-height: 1.15; letter-spacing: -.035em; }
+    .marker-copy p { margin: 22px 0 0; color: #a1a1aa; font-size: 17px; line-height: 2; }
+    .marker-copy [data-marker] { position: relative; z-index: 1; background: transparent; color: inherit; text-decoration: none; }
+    .marker-copy [data-marker="circle"], .marker-copy [data-marker="box"] { white-space: nowrap; }
+    .marker-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .marker-svg-under { z-index: 0; }
+    .marker-svg-over { z-index: 2; }
+    @media (max-width: 720px) {
+      .marker-demo { min-height: 400px; padding: 48px 16px; }
+      .marker-copy h3 { font-size: clamp(28px, 8vw, 34px); }
+      .marker-copy p { margin-top: 18px; font-size: 16px; line-height: 1.9; }
+    }
+    .wf-context-file span { color: #777780; font-size: 10px; }
+    .workflow-chat { display: flex; flex-direction: column; align-items: stretch; gap: 24px; color: #d3d3d8; }
+    .wf-user {
+      align-self: flex-end;
+      max-width: 250px;
+      padding: 12px 16px;
+      border-radius: 20px;
+      background: #f2f2f5;
+      color: #080809;
+      font-size: 16px;
+      line-height: 1.42;
+    }
+    .wf-answer { display: flex; flex-direction: column; gap: 14px; padding: 0; color: #d3d3d8; font-size: 16px; line-height: 1.65; }
+    .wf-answer p { margin: 0; }
+    .wf-stream-response { color: #d3d3d8; }
+    .wf-stream-line { display: inline; }
+    .wf-stream-text { color: #d3d3d8; }
+    .wf-ghost-text { color: #77777e; }
+    .wf-ghost-accepted { color: #d3d3d8; }
+    .wf-ghost-char { display: inline-block; white-space: pre; animation: wf-ghost-letter .2s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--letter-index) * 14ms); }
+    .wf-ghost-accept { display: inline-flex; min-width: 32px; height: 23px; align-items: center; justify-content: center; margin-left: 7px; padding: 0 6px; border: 1px solid rgba(255,255,255,.14); border-radius: 5px; background: rgba(255,255,255,.06); color: #bcbcc2; font: 11px/1 'Inter', sans-serif; vertical-align: 1px; cursor: pointer; }
+    .wf-ghost-accept:hover { border-color: rgba(255,255,255,.28); color: #fff; }
+    .wf-ghost-accept:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 3px; }
+    .wf-ghost-accept kbd { font: 10px 'JetBrains Mono', monospace; }
+    .wf-ghost-accept[hidden] { display: none; }
+    @keyframes wf-ghost-letter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { .wf-ghost-char { animation: none; } }
+    .wf-ai-state { width: 100%; color: #d3d3d8; }
+    .wf-ai-toggle {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: #d3d3d8;
+      font: 500 13px/1.4 'Inter', sans-serif;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wf-ai-toggle:focus-visible { outline: 2px solid rgba(255, 255, 255, .35); outline-offset: 3px; border-radius: 4px; }
+    .wf-ai-current { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wf-ai-time { flex: 0 0 auto; color: #77777e; font: 12px 'JetBrains Mono', monospace; }
+    .wf-ai-chevron { width: 15px; height: 15px; margin-left: auto; flex: 0 0 auto; color: #77777e; transition: transform .2s ease; }
+    .wf-ai-toggle[aria-expanded="true"] .wf-ai-chevron { transform: rotate(180deg); }
+    .wf-ai-steps { min-height: 112px; margin: 3px 0 0; padding: 0; list-style: none; }
+    .wf-ai-steps[hidden] { display: none; }
+    .wf-ai-step { position: relative; display: flex; gap: 11px; padding: 11px 0 0; }
+    .wf-ai-rail { position: absolute; top: 28px; bottom: -9px; left: 7px; width: 1px; overflow: hidden; background: #28282c; }
+    .wf-ai-rail i { display: block; width: 100%; height: 100%; transform: scaleY(0); transform-origin: top; background: #8d8d94; transition: transform .5s cubic-bezier(.23,1,.32,1); }
+    .wf-ai-step[data-status="done"] .wf-ai-rail i { transform: scaleY(1); }
+    .wf-ai-icon { position: relative; z-index: 1; display: flex; width: 16px; height: 16px; flex: 0 0 16px; align-items: center; justify-content: center; }
+    .wf-ai-icon::before { content: ""; display: block; width: 6px; height: 6px; border-radius: 50%; background: #626269; transition: width .2s ease, height .2s ease, border-color .2s ease, background-color .2s ease, transform .2s ease; }
+    .wf-ai-step[data-status="running"] .wf-ai-icon::before { width: 12px; height: 12px; border: 1.5px solid #55555d; border-top-color: #e2e2e6; background: transparent; animation: wf-ai-spin .8s linear infinite; }
+    .wf-ai-step[data-status="done"] .wf-ai-icon::before { width: 6px; height: 9px; border: 0; border-right: 1.5px solid #d3d3d8; border-bottom: 1.5px solid #d3d3d8; border-radius: 0; background: transparent; transform: translateY(-1px) rotate(45deg); }
+    .wf-ai-step-body { min-width: 0; flex: 1; margin-top: -2px; }
+    .wf-ai-label { overflow: hidden; color: #929299; font-size: 13px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; transition: color .2s ease; }
+    .wf-ai-step[data-status="running"] .wf-ai-label { color: #f2f2f5; }
+    .wf-ai-step[data-status="done"] .wf-ai-label { color: #a4a4ab; }
+    .wf-ai-detail { min-height: 42px; margin: 3px 0 0 27px; color: #85858d; font: 11px/21px 'JetBrains Mono', monospace; }
+    .wf-ai-log { display: flex; gap: 8px; overflow: hidden; white-space: nowrap; }
+    .wf-ai-log[data-entering] { animation: wf-ai-log-enter .22s cubic-bezier(.22,1,.36,1) both; }
+    .wf-ai-log-number { width: 14px; flex: 0 0 14px; color: #55555c; text-align: right; }
+    .wf-ai-log-text { overflow: hidden; text-overflow: ellipsis; }
+    @keyframes wf-ai-log-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes wf-ai-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .wf-ai-step[data-status="running"] .wf-ai-icon::before { animation-duration: 2.5s; } .wf-ai-log[data-entering] { animation: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto !important; }
+      .reveal { transition: none; }
+      .preloader-circle { animation-duration: .01ms; }
+    }
+    .workflow-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3.2vw, 40px); }
+    .workflow-feature h3 { margin: 0; color: #e6e6ea; font-size: 20px; font-weight: 400; letter-spacing: -.025em; }
+    .workflow-feature p { margin: 8px 0 0; color: #929299; font-size: 16px; line-height: 1.55; }
+    @media (max-width: 1199px) {
+      .workflow-demo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 48px; min-height: 0; }
+      .workflow-chat { grid-column: auto; max-width: none; }
+      .workflow-features { gap: 24px; }
+      .workflow-feature h3 { font-size: 18px; }
+      .workflow-feature p { font-size: 15px; }
+    }
+    @media (max-width: 720px) {
+      #webgl-container { opacity: .58; }
+      .hero-word-roll { height: 46px; font-size: clamp(24px, 7vw, 32px); }
+      .workflow-demo, .workflow-features { grid-template-columns: 1fr; }
+      .workflow-demo { gap: 32px; margin-top: 40px; }
+      .lens-paragraph { height: 176px; margin: 20px auto 8px; }
+      .lens-paragraph-word { font-size: 15px; }
+      .workflow-chat { grid-column: auto; }
+      .workflow-features { gap: 24px; }
+      .workflow-chat { max-width: 560px; }
+    }
+
+    /* Flat provider matrices keep the marks legible without turning them into cards */
+    #providers .provider-grid,
+    #providers .tool-grid {
+      gap: 1px;
+      overflow: visible;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 1px;
+      background: rgba(255, 255, 255, 0.09);
+    }
+    #providers .provider-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 0 !important;
+      border-radius: 0;
+      background: #09090a !important;
+    }
+    #providers .provider-card img {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+      object-fit: contain;
+      filter: grayscale(1) brightness(0) invert(0.7);
+    }
+    #providers .provider-card span {
+      color: #c3c5ca;
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+    #providers .provider-grid .provider-card {
+      min-height: 88px;
+      gap: 10px;
+      padding: 12px;
+    }
+    #providers .provider-card span { font-size: 12px; color: #b8b8c0; }
+    #providers .provider-grid .provider-card { flex-wrap: wrap; }
+    #providers .provider-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    #providers .provider-grid .provider-card { grid-column: span 3; }
+    #providers .provider-grid .provider-card:nth-child(n+9) { grid-column: span 4; }
+    #providers .provider-grid img {
+      width: 24px;
+      height: 24px;
+    }
+    #providers .tool-grid .provider-card {
+      min-height: 72px;
+      gap: 10px;
+      padding: 12px;
+    }
+    /* Brand typography for provider cards: official faces first, loaded open-source stand-ins after.
+       --brand-text / --brand-code carry each brand's secondary text and code faces. */
+    #providers .provider-card {
+      --brand-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --brand-text: var(--brand-font);
+      --brand-code: 'JetBrains Mono', monospace;
+      --brand-weight: 500;
+      --brand-tracking: -0.01em;
+    }
+    /* Anthropic — Styrene A / Styrene B + Tiempos Text */
+    #providers .brand-anthropic {
+      --brand-font: 'Styrene A', 'Styrene B', 'Hanken Grotesk', sans-serif;
+      --brand-text: 'Tiempos Text', 'Newsreader', Georgia, serif;
+      --brand-weight: 600;
+      --brand-tracking: -0.012em;
+    }
+    /* OpenAI — OpenAI Sans + Söhne */
+    #providers .brand-openai {
+      --brand-font: 'OpenAI Sans', 'Söhne', 'Sohne', 'Instrument Sans', sans-serif;
+      --brand-weight: 500;
+      --brand-tracking: -0.02em;
+    }
+    /* Gemini — Google Sans + Google Sans Text */
+    #providers .brand-gemini {
+      --brand-font: 'Google Sans', 'Google Sans Text', 'Google Sans Variable', 'DM Sans', sans-serif;
+      --brand-text: 'Google Sans Text', 'DM Sans', sans-serif;
+      --brand-weight: 400;
+      --brand-tracking: 0;
+    }
+    /* DeepSeek — Inter + PingFang SC */
+    #providers .brand-deepseek {
+      --brand-font: 'Inter', 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', sans-serif;
+      --brand-text: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --brand-weight: 500;
+    }
+    /* Mistral — Inter + Mistral's custom grotesque */
+    #providers .brand-mistral {
+      --brand-font: 'Mistral Grotesk', 'Mistral Sans', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+      --brand-weight: 600;
+      --brand-tracking: -0.025em;
+    }
+    /* xAI — Universal Sans + Inter */
+    #providers .brand-xai {
+      --brand-font: 'Universal Sans', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+      --brand-text: 'Inter', sans-serif;
+      --brand-weight: 500;
+      --brand-tracking: -0.02em;
+    }
+    /* Ollama — Inter */
+    #providers .brand-ollama {
+      --brand-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --brand-weight: 500;
+    }
+    /* Groq — Inter + JetBrains Mono (code/metric accents) */
+    #providers .brand-groq {
+      --brand-font: 'Inter', 'JetBrains Mono', sans-serif;
+      --brand-code: 'JetBrains Mono', monospace;
+      --brand-weight: 600;
+      --brand-tracking: -0.02em;
+    }
+    /* OpenRouter — Inter */
+    #providers .brand-openrouter {
+      --brand-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --brand-weight: 500;
+    }
+    /* Together — neutral Inter */
+    #providers .brand-together {
+      --brand-font: 'Inter', sans-serif;
+      --brand-weight: 500;
+    }
+    /* Llama (Meta) — Meta Sans + Optimistic (llama.cpp card) */
+    #providers .brand-meta {
+      --brand-font: 'Meta Sans', 'Optimistic Display', 'Optimistic', 'Hanken Grotesk', sans-serif;
+      --brand-text: 'Optimistic Display', 'Optimistic', 'Hanken Grotesk', sans-serif;
+      --brand-code: 'JetBrains Mono', monospace;
+      --brand-weight: 500;
+      --brand-tracking: -0.015em;
+    }
+    /* GitHub — Mona Sans + Hubot Sans + Monaspace (code) */
+    #providers .brand-github {
+      --brand-font: 'Mona Sans', 'Hubot Sans', -apple-system, sans-serif;
+      --brand-text: 'Hubot Sans', 'Mona Sans', sans-serif;
+      --brand-code: 'Monaspace Neon', 'Monaspace Neon Variable', monospace;
+      --brand-weight: 600;
+      --brand-tracking: -0.02em;
+    }
+    /* Linear — Inter */
+    #providers .brand-linear {
+      --brand-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --brand-weight: 500;
+      --brand-tracking: -0.015em;
+    }
+    /* Figma — Figma Sans (formerly Whyte / Inter) */
+    #providers .brand-figma {
+      --brand-font: 'Figma Sans', 'Whyte', 'Inter', sans-serif;
+      --brand-weight: 500;
+    }
+    /* Motion / Notion-card — Inter with system sans fallback */
+    #providers .brand-system {
+      --brand-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --brand-weight: 500;
+    }
+    /* Slack — Salesforce Sans + Lato */
+    #providers .brand-slack {
+      --brand-font: 'Salesforce Sans', 'Lato', 'Helvetica Neue', sans-serif;
+      --brand-weight: 700;
+      --brand-tracking: -0.005em;
+    }
+    /* Sentry — Rubik + Monaco (code / stack traces) */
+    #providers .brand-sentry {
+      --brand-font: 'Rubik', 'Inter', sans-serif;
+      --brand-code: 'Monaco', 'Menlo', 'Consolas', 'JetBrains Mono', monospace;
+      --brand-weight: 500;
+      --brand-tracking: 0;
+    }
+    /* Stripe — Söhne / Stripe's custom sans + Source Code Pro (code) */
+    #providers .brand-stripe {
+      --brand-font: 'Söhne', 'Sohne', 'Stripe Sans', 'Instrument Sans', sans-serif;
+      --brand-code: 'Source Code Pro', monospace;
+      --brand-weight: 600;
+      --brand-tracking: -0.02em;
+    }
+    /* Supabase — custom sans / Inter + Source Code Pro (code) */
+    #providers .brand-supabase {
+      --brand-font: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+      --brand-code: 'Source Code Pro', monospace;
+      --brand-weight: 500;
+    }
+    #providers .provider-card > span {
+      font-family: var(--brand-font);
+      font-weight: var(--brand-weight);
+      letter-spacing: var(--brand-tracking);
+    }
+    #providers .provider-card .brand-code {
+      font-family: var(--brand-code);
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+    @media (max-width: 639px) {
+      #providers .provider-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      #providers .provider-grid .provider-card { grid-column: span 2; }
+      #providers .provider-grid .provider-card:nth-child(n+9) { grid-column: span 2; }
+      #providers .provider-grid .provider-card:nth-child(10) { grid-column: 2 / span 2; }
+    }
+    #workbench .grid > div > div:last-child {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    #workbench .grid > div > div:last-child p { flex: 1; }
+    #workbench .grid > div > div:last-child button {
+      border: 0;
+      border-radius: 0;
+      background: #fff;
+      color: #080809;
+      transition: background-color .18s ease, color .18s ease;
+    }
+    #workbench .grid > div > div:last-child button:hover {
+      background: #e8e8ea;
+      color: #080809;
+    }
+    #workbench .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 560px) {
+      #workbench { padding-right: 8px; padding-left: 8px; }
+      #workbench .grid { gap: 8px; }
+      #workbench .grid > div > div:last-child { padding-top: 8px; }
+      #workbench .grid > div > div:last-child h3 { font-size: clamp(10px, 3vw, 13px); }
+      #workbench .grid > div > div:last-child p { font-size: clamp(10px, 2.8vw, 12px); line-height: 1.35; }
+      #workbench .grid > div > div:last-child button { padding: 6px 4px; font-size: 10px; }
+    }
+
+    /* Editorial footer with integrated graphite WebGL background */
+    .site-footer {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: 100%;
+      padding: clamp(64px, 7vw, 96px) max(24px, calc((100vw - 1462px) / 2)) 32px;
+      background: #080809;
+      color: #f2f2f5;
+    }
+    .site-footer-inner {
+      position: relative;
+      z-index: 2;
+    }
+    .site-footer-inner {
+      display: grid;
+      grid-template-columns: minmax(270px, 1.45fr) repeat(3, minmax(130px, .7fr));
+      gap: clamp(32px, 5vw, 84px);
+      max-width: 1462px;
+      margin: 0 auto;
+    }
+    .site-footer-brand { max-width: 470px; }
+    .site-footer-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      color: #f2f2f5;
+      font: 500 15px/1 'JetBrains Mono', monospace;
+      letter-spacing: -.04em;
+    }
+    .site-footer-pitch {
+      margin: 0;
+      max-width: 460px;
+      color: #f2f2f5;
+      font-size: clamp(22px, 1.6vw, 29px);
+      font-weight: 400;
+      line-height: 1.28;
+      letter-spacing: -.045em;
+    }
+    .site-footer-note {
+      margin: 16px 0 0;
+      max-width: 390px;
+      color: #929299;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .site-footer-download {
+      display: inline-flex;
+      margin-top: 24px;
+      padding: 11px 16px;
+      border: 1px solid #f2f2f5;
+      border-radius: 3px;
+      background: #f2f2f5;
+      color: #080809;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .08em;
+      transition: background .2s ease, color .2s ease;
+    }
+    .site-footer-download:hover { background: transparent; color: #f2f2f5; }
+    .site-footer-column h2 {
+      margin: 3px 0 24px;
+      color: #929299;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+    .site-footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 15px; }
+    .site-footer-links a, .site-footer-links button {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #c3c3ca;
+      font: 400 15px/1.35 'Inter', sans-serif;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color .18s ease;
+    }
+    .site-footer-links a:hover, .site-footer-links button:hover { color: #fff; }
+    .site-footer-links a.site-footer-icon-link { display: inline-flex; align-items: center; gap: 10px; }
+    .site-footer-icon-link img {
+      display: block;
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      object-fit: contain;
+      filter: grayscale(1) brightness(0) invert(.78);
+      opacity: .9;
+      transition: opacity .18s ease, filter .18s ease;
+    }
+    .site-footer-icon-link:hover img { filter: grayscale(1) brightness(0) invert(1); opacity: 1; }
+
+    /* Footer curve background — graphite WebGL flow (CurveGradientBg) */
+    .footer-curve {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(120% 140% at 28% 18%, #2b2e33 0%, #181a1d 48%, #0c0d0e 100%);
+    }
+    .footer-curve::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, #000000 0%, rgba(8, 8, 9, 0.72) 22%, rgba(8, 8, 9, 0.46) 62%, rgba(8, 8, 9, 0.78) 100%),
+        radial-gradient(ellipse 85% 75% at 50% 45%, rgba(8, 8, 9, 0.22) 0%, rgba(8, 8, 9, 0.68) 100%);
+    }
+    .footer-curve canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0.72;
+    }
+    @media (max-width: 900px) {
+      .site-footer-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .site-footer-brand { grid-column: 1 / -1; max-width: 560px; margin-bottom: 14px; }
+    }
+    @media (max-width: 560px) {
+      .site-footer { padding: 56px 24px 24px; }
+      .site-footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 38px 24px; }
+      .site-footer-brand { grid-column: 1 / -1; }
+      .site-footer-column h2 { margin-bottom: 18px; }
+      .site-footer-links { gap: 13px; }
+      .site-footer-links a, .site-footer-links button { font-size: 14px; }
+    }
+    #get-started {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      min-height: 384px;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px 32px;
+      background: #000;
+    }
+    #get-started::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 40px max(20px, calc((100vw - 948px) / 2)) 32px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.055);
+      border-radius: 12px;
+      background:
+        radial-gradient(ellipse 34% 42% at 2% 2%, rgba(255,255,255,.11), transparent 70%),
+        radial-gradient(ellipse 38% 27% at 100% 44%, rgba(255,255,255,.12), transparent 70%),
+        radial-gradient(ellipse 32% 22% at 76% 105%, rgba(255,255,255,.10), transparent 70%),
+        #030304;
+      filter: saturate(.15);
+    }
+    .get-started-gradient {
+      position: absolute;
+      z-index: 0;
+      inset: 40px max(20px, calc((100vw - 948px) / 2)) 32px;
+      border-radius: 12px;
+      overflow: hidden;
+      pointer-events: none;
+      background: #030304;
+    }
+    .get-started-gradient canvas { display: block; width: 100% !important; height: 100% !important; }
+    .get-started-inner { position: relative; z-index: 1; width: min(100%, 760px); margin: 0 auto; }
+    .install-card {
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 13px;
+      background: rgba(23,23,24,.96);
+      box-shadow: 0 22px 80px rgba(0,0,0,.4);
+      text-align: left;
+    }
+    .install-tabs { display: flex; align-items: center; gap: 5px; padding: 10px 10px 0; }
+    .install-tab {
+      padding: 7px 11px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #9999a1;
+      font: 500 12px/1.25 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease;
+    }
+    .install-tab[aria-selected="true"] { background: #303033; color: #fff; }
+    .install-command-row { display: flex; align-items: center; gap: 12px; min-height: 55px; padding: 8px 14px 12px 17px; }
+    .install-prompt { flex: 0 0 auto; color: #77777e; font: 15px 'JetBrains Mono', monospace; }
+    #install-command { min-width: 0; flex: 1; overflow-x: auto; color: #f1f1f3; font: 500 14px/1.55 'JetBrains Mono', monospace; white-space: pre; scrollbar-width: thin; }
+    .install-copy {
+      display: inline-flex;
+      flex: 0 0 32px;
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: #9c9ca3;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease;
+    }
+    .install-copy:hover { background: #303033; color: #fff; }
+    .install-copy svg { width: 16px; height: 16px; }
+    .install-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @media (max-width: 560px) {
+      #get-started { min-height: 400px; padding: 48px 16px 36px; }
+      #get-started::before { inset: 36px 10px 28px; }
+      .get-started-gradient { inset: 36px 10px 28px; }
+      .install-command-row { gap: 8px; padding-left: 12px; }
+      #install-command { font-size: 11px; }
+    }
+
+    /* Minimal login link */
+    .login-trigger { border-radius: 3px; }
+    .login-trigger:focus-visible { outline: 1px solid rgba(219, 227, 255, .65); outline-offset: 2px; }
+
+    /* Live halftone art print */
+    #print {
+      position: relative;
+      padding: clamp(64px, 8vw, 120px) 24px clamp(56px, 7vw, 104px);
+      scroll-margin-top: 88px;
+      background:
+        radial-gradient(52% 62% at 68% 48%, rgba(219, 227, 255, .07), transparent 72%),
+        #050506;
+    }
+    .print-inner {
+      display: grid;
+      grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+      grid-template-areas:
+        "intro sheet"
+        "gallery gallery";
+      column-gap: clamp(36px, 5.5vw, 84px);
+      align-items: center;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .print-intro { grid-area: intro; align-self: end; max-width: 480px; }
+    .print-controls { grid-area: controls; align-self: start; width: 100%; max-width: 480px; }
+    .print-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 22px;
+      color: #92929c;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .print-kicker::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 14px rgba(219, 227, 255, .85);
+    }
+    .print-title {
+      margin: 0;
+      color: #f2f2f5;
+      font-size: clamp(34px, 3.7vw, 54px);
+      font-weight: 400;
+      line-height: 1.06;
+      letter-spacing: -.04em;
+    }
+    .print-lede {
+      margin: 22px 0 0;
+      color: #a1a1aa;
+      font-size: 15px;
+      line-height: 1.65;
+      max-width: 440px;
+    }
+    .print-sheet {
+      grid-area: sheet;
+      margin: 0;
+      padding: clamp(10px, 1.2vw, 16px) clamp(10px, 1.2vw, 16px) clamp(12px, 1.1vw, 15px);
+      background: #f2ecde;
+      border-radius: 3px;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, .55) inset,
+        0 0 0 1px rgba(18, 20, 28, .55),
+        0 46px 90px -28px rgba(0, 0, 0, .95),
+        0 18px 40px -20px rgba(0, 0, 0, .8);
+    }
+    .print-art {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #f2ecde;
+      color: #13151d;
+      border-radius: 1px;
+    }
+    .print-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: clamp(10px, 1vw, 14px);
+      padding: 0 2px;
+      color: rgba(19, 21, 29, .62);
+      font: 500 10px/1.4 'JetBrains Mono', monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .print-caption strong { color: #13151d; font-weight: 600; }
+    .print-controls { display: flex; flex-direction: column; gap: 22px; }
+    .print-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+    }
+    .print-label {
+      color: #8e8e98;
+      font: 500 10px/1 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .print-value {
+      color: #dbe3ff;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    .print-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .print-tab {
+      padding: 10px 8px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .02);
+      color: #c3c3ca;
+      font: 500 12px/1 'Inter', sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .print-tab:hover { color: #fff; border-color: rgba(255, 255, 255, .38); }
+    .print-tab[aria-pressed="true"] {
+      background: #dbe3ff;
+      border-color: #dbe3ff;
+      color: #050507;
+      box-shadow: 0 0 22px rgba(219, 227, 255, .22);
+    }
+    .print-tab:focus-visible { outline: 1px solid rgba(219, 227, 255, .8); outline-offset: 3px; }
+    .print-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .print-range {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .print-range::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .18);
+    }
+    .print-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      margin-top: -5.5px;
+      border: 0;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 0 4px rgba(219, 227, 255, .12), 0 0 14px rgba(219, 227, 255, .4);
+      transition: transform .15s ease;
+    }
+    .print-range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+    .print-range:focus-visible { outline: none; }
+    .print-range:focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px #050506, 0 0 0 4.5px #dbe3ff;
+    }
+    .print-range::-moz-range-track {
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .18);
+    }
+    .print-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 0;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 0 4px rgba(219, 227, 255, .12), 0 0 14px rgba(219, 227, 255, .4);
+    }
+    .print-range:focus-visible::-moz-range-thumb {
+      box-shadow: 0 0 0 3px #050506, 0 0 0 4.5px #dbe3ff;
+    }
+    /* Monolith gallery: one continuous gallery (fan + effect tiles), no categories */
+    .print-gallery {
+      grid-area: gallery;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(18px, 2.2vw, 30px);
+      margin-top: clamp(36px, 5vw, 68px);
+    }
+    .gallery-tiles {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: clamp(12px, 1.4vw, 20px);
+      align-items: stretch;
+      color: #dbe3ff;
+    }
+    .gallery-tile {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      background: #0a0a0d;
+    }
+    .gallery-echo {
+      min-height: 300px;
+      background:
+        radial-gradient(ellipse at 135% -10%, #5020aa 7%, #ee4b9a 16%, #ff471a 26%, #ffcf78 35%, #fbe0fd 45%, #5020aa 53%, #ee4b9a 62%, #ff471a 73%, #ffcf78 84%, #fbe0fd 94%);
+    }
+    .gallery-echo > .radial-echo { position: absolute; inset: 0; height: auto; }
+    .gallery-echo .radial-echo-content { mix-blend-mode: screen; }
+    .gallery-echo-media {
+      position: absolute;
+      left: 4%;
+      top: 50%;
+      width: 92%;
+      height: auto;
+      aspect-ratio: 1344 / 756;
+      transform: translateY(-50%);
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+      opacity: .95;
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, #000 13%, #000 87%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, #000 13%, #000 87%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .gallery-fractal { background: #dbe0e5; }
+    .gallery-fractal .fractal-glass:focus-visible { outline-color: #dbe3ff; }
+    .fan-gallery {
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      color: inherit;
+      overflow: clip;
+    }
+    .fan-gallery-stage {
+      isolation: isolate;
+      touch-action: pan-y;
+      -webkit-user-select: none;
+      user-select: none;
+      caret-color: transparent;
+      width: 100%;
+      height: 320px;
+      min-height: 120px;
+      position: relative;
+    }
+    .fan-gallery-card {
+      appearance: none;
+      contain: paint;
+      isolation: isolate;
+      aspect-ratio: .8;
+      background: rgba(255, 255, 255, .07);
+      cursor: pointer;
+      backface-visibility: hidden;
+      transform-origin: 50%;
+      border: 0;
+      border-radius: 18px;
+      width: 162px;
+      padding: 0;
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: hidden;
+    }
+    .fan-gallery.is-active { z-index: 1; position: relative; overflow: visible clip; }
+    .fan-gallery.is-animating { z-index: 1; position: relative; overflow: visible; }
+    .fan-gallery-stage.is-moving .fan-gallery-card { will-change: transform; }
+    .fan-gallery-card img {
+      object-fit: cover;
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .fan-gallery-card:focus-visible { outline-offset: -4px; outline: 2px solid #dbe3ff; }
+    .fan-gallery:not([data-ready]) .fan-gallery-stage { visibility: hidden; }
+
+    @media (max-width: 980px) {
+      .print-inner {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "intro"
+          "sheet"
+          "gallery";
+        row-gap: 28px;
+      }
+      .print-intro { align-self: start; max-width: 620px; }
+      .print-controls { max-width: 620px; }
+      .print-sheet { width: 100%; }
+      .print-gallery { margin-top: 0; }
+    }
+    @media (max-width: 860px) {
+      .gallery-tiles { grid-template-columns: minmax(0, 1fr); }
+      .gallery-echo { aspect-ratio: 1.5; min-height: 0; }
+    }
+    @media (max-width: 720px) {
+      .gallery-fractal .fractal-glass { height: clamp(280px, 64vw, 480px) !important; }
+    }
+    @media (max-width: 560px) {
+      #print { padding: 56px 8px 64px; }
+      .print-intro, .print-controls { padding: 0 16px; max-width: none; }
+      .print-lede { font-size: 14px; }
+      .print-tab { padding: 10px 4px; font-size: 11.5px; }
+      .print-sliders { gap: 16px; }
+      .print-caption { flex-direction: column; gap: 4px; }
+    }
+
+    /* Live ASCII sweep */
+    #ascii-sweep {
+      position: relative;
+      padding: clamp(64px, 8vw, 112px) 24px;
+      scroll-margin-top: 88px;
+      background:
+        radial-gradient(48% 58% at 68% 44%, rgba(219, 227, 255, .055), transparent 72%),
+        #050506;
+    }
+    .ascii-inner {
+      display: grid;
+      grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+      align-items: center;
+      gap: clamp(32px, 5.5vw, 84px);
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .ascii-intro { max-width: 440px; }
+    .ascii-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 22px;
+      color: #92929c;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .ascii-kicker::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 14px rgba(219, 227, 255, .85);
+    }
+    .ascii-title {
+      margin: 0;
+      color: #f2f2f5;
+      font-size: clamp(34px, 3.7vw, 54px);
+      font-weight: 400;
+      line-height: 1.06;
+      letter-spacing: -.04em;
+    }
+    .ascii-lede {
+      margin: 22px 0 0;
+      color: #a1a1aa;
+      font-size: 15px;
+      line-height: 1.65;
+      max-width: 440px;
+    }
+    .ascii-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 34px;
+      margin: 28px 0 0;
+      padding: 18px 0 0;
+      border-top: 1px solid rgba(255, 255, 255, .08);
+    }
+    .ascii-specs div { display: flex; flex-direction: column; gap: 8px; }
+    .ascii-specs dt {
+      margin: 0;
+      color: #77777e;
+      font: 500 10px/1 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .ascii-specs dd {
+      margin: 0;
+      color: #dbe3ff;
+      font: 500 12px/1 'JetBrains Mono', monospace;
+    }
+    .ascii-demo { min-width: 0; }
+    .ascii-sheet { margin: 0; }
+    .ascii-window {
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 14px;
+      background: #08080a;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, .06) inset,
+        0 40px 90px -28px rgba(0, 0, 0, .95),
+        0 14px 36px -18px rgba(0, 0, 0, .8);
+    }
+    .ascii-window-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 36px;
+      padding: 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      background: #0b0b0e;
+      color: #8e8e98;
+      font: 500 10px/1 'JetBrains Mono', monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .ascii-dots { display: inline-flex; flex: 0 0 auto; gap: 6px; }
+    .ascii-dots i { display: block; width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+    .ascii-window-title { min-width: 0; overflow: hidden; color: #c3c3ca; text-overflow: ellipsis; white-space: nowrap; }
+    .ascii-window-mode {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-left: auto;
+      flex: 0 0 auto;
+      color: #8e8e98;
+      white-space: nowrap;
+    }
+    .ascii-window-mode::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 10px rgba(219, 227, 255, .8);
+    }
+    .ascii-stage {
+      position: relative;
+      width: 100%;
+      height: 336px;
+      overflow: hidden;
+      background: #08080a;
+    }
+    .ascii-sweep { width: 100%; height: 100%; }
+    .code-panel {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #08080a;
+      color: #c9cbd3;
+      font: 500 13.5px/1.75 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 0 0 auto;
+      height: 42px;
+      padding: 0 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      background: #0c0c10;
+    }
+    .code-file {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #d6d6dc;
+      font: 500 12px/1 'Inter', -apple-system, 'Segoe UI', sans-serif;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .code-js-icon {
+      display: block;
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+    }
+    .code-body { flex: 1 1 auto; min-height: 0; padding: 20px 0 12px; }
+    .code-line {
+      display: flex;
+      align-items: center;
+      height: 1.75em;
+      padding: 0 16px 0 0;
+      border-left: 2px solid transparent;
+      line-height: 1.75;
+      white-space: pre;
+    }
+    .code-line.is-bad { border-left-color: #ff7a7a; background: rgba(255, 99, 99, .09); }
+    .code-line.is-ok { border-left-color: #7fe3ad; background: rgba(111, 227, 160, .07); }
+    .code-ln {
+      flex: 0 0 38px;
+      width: 38px;
+      padding-right: 12px;
+      color: #4c4c56;
+      text-align: right;
+    }
+    .tok-kw { color: #dbe3ff; }
+    .tok-fn { color: #ffffff; }
+    .tok-lit { color: #a9beff; }
+    .tok-dim { color: #6a6a76; }
+    .tok-err { color: #ff9b9b; }
+    .tok-fix { color: #a6edc2; }
+    .ascii-frame-hit {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .ascii-frame-hit:focus-visible { outline: 1px solid rgba(219, 227, 255, .85); outline-offset: -4px; }
+    .ascii-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 0 2px;
+      color: #8a8a94;
+      font: 500 10px/1.4 'JetBrains Mono', monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .ascii-caption strong { color: #f2f2f5; font-weight: 600; }
+    .ascii-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 22px;
+      margin-top: 24px;
+    }
+    .ascii-field { display: block; min-width: 0; margin: 0; }
+    .ascii-label {
+      display: block;
+      margin-bottom: 11px;
+      color: #8e8e98;
+      font: 500 10px/1 'JetBrains Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .ascii-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+    }
+    .ascii-label-row .ascii-label { margin-bottom: 0; }
+    .ascii-value {
+      color: #dbe3ff;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    .ascii-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+    .ascii-tab {
+      padding: 10px 8px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .02);
+      color: #c3c3ca;
+      font: 500 12px/1 'Inter', sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .ascii-tab:hover { color: #fff; border-color: rgba(255, 255, 255, .38); }
+    .ascii-tab[aria-pressed="true"] {
+      background: #dbe3ff;
+      border-color: #dbe3ff;
+      color: #050507;
+      box-shadow: 0 0 22px rgba(219, 227, 255, .22);
+    }
+    .ascii-tab:focus-visible { outline: 1px solid rgba(219, 227, 255, .8); outline-offset: 3px; }
+    .ascii-sliders { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .ascii-range {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .ascii-range::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .18);
+    }
+    .ascii-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      margin-top: -5.5px;
+      border: 0;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 0 4px rgba(219, 227, 255, .12), 0 0 14px rgba(219, 227, 255, .4);
+      transition: transform .15s ease;
+    }
+    .ascii-range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+    .ascii-range:focus-visible { outline: none; }
+    .ascii-range:focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px #050506, 0 0 0 4.5px #dbe3ff;
+    }
+    .ascii-range::-moz-range-track {
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .18);
+    }
+    .ascii-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 0;
+      border-radius: 50%;
+      background: #dbe3ff;
+      box-shadow: 0 0 0 4px rgba(219, 227, 255, .12), 0 0 14px rgba(219, 227, 255, .4);
+    }
+    .ascii-range:focus-visible::-moz-range-thumb {
+      box-shadow: 0 0 0 3px #050506, 0 0 0 4.5px #dbe3ff;
+    }
+    .ascii-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+    }
+    .ascii-sweep-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 16px;
+      border: 1px solid #dbe3ff;
+      border-radius: 3px;
+      background: #dbe3ff;
+      color: #050507;
+      font: 500 11px/1 'JetBrains Mono', monospace;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .ascii-sweep-btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
+    .ascii-sweep-btn:hover {
+      background: #fff;
+      border-color: #fff;
+      box-shadow: 0 0 26px rgba(219, 227, 255, .26);
+    }
+    .ascii-sweep-btn:focus-visible { outline: 1px solid rgba(219, 227, 255, .85); outline-offset: 3px; }
+    .ascii-hint { color: #77777e; font: 11px/1.5 'JetBrains Mono', monospace; }
+    @media (max-width: 980px) {
+      .ascii-inner { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+      .ascii-intro { max-width: 620px; }
+      .ascii-lede { max-width: 560px; }
+    }
+    @media (max-width: 560px) {
+      #ascii-sweep { padding: 56px 16px 64px; }
+      .ascii-lede { font-size: 14px; }
+      .ascii-specs { gap: 14px 26px; margin-top: 22px; }
+      .ascii-window-mode { display: none; }
+      .ascii-stage { height: 246px; }
+      .code-panel { font-size: 10px; }
+      .code-head { height: 36px; padding: 0 12px; }
+      .code-body { padding: 10px 0 6px; }
+      .code-line { padding-right: 10px; }
+      .code-ln { flex-basis: 32px; width: 32px; padding-right: 7px; }
+      .code-notes { padding: 8px 12px 10px 34px; }
+      .ascii-controls { grid-template-columns: 1fr; gap: 16px; }
+      .ascii-tab { padding: 10px 4px; font-size: 11.5px; }
+      .ascii-sliders { gap: 16px; }
+      .ascii-caption { flex-direction: column; gap: 4px; }
+    }
+
+  </style>
+</head>
+<body class="bg-black text-[#f2f2f5] selection:bg-[#dbe3ff] selection:text-black">
+
+  <!-- ==================== 1. PRELOADER: CIRCLE WITH </> LOGO ==================== -->
+  <div id="preloader" class="fixed inset-0 z-50 flex items-center justify-center bg-black transition-opacity duration-700">
+    <div class="relative flex items-center justify-center w-24 h-24">
+      <svg class="w-24 h-24 -rotate-90" viewBox="0 0 90 90">
+        <circle
+          cx="45"
+          cy="45"
+          r="40"
+          stroke="rgba(255, 255, 255, 0.14)"
+          stroke-width="1.5"
+          fill="none"
+        />
+        <circle
+          cx="45"
+          cy="45"
+          r="40"
+          stroke="#f2f2f5"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          fill="none"
+          class="preloader-circle"
+        />
+      </svg>
+      <span class="absolute font-mono text-lg font-normal tracking-tight text-[#f2f2f5] select-none">
+        &lt;/&gt;
+      </span>
+    </div>
+  </div>
+
+  <!-- ==================== FIXED 3D CRYSTAL MONOLITH CANVAS ==================== -->
+  <div id="webgl-container"></div>
+  <div class="vignette-layer"></div>
+  <div class="film-grain"></div>
+
+  <!-- ==================== DOWNLOAD MODAL ==================== -->
+  <div id="download-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="w-full max-w-md bg-[#070709] border border-white/15 rounded-lg p-6 sm:p-8 shadow-2xl">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-2.5">
+          <span class="font-mono text-xs text-zinc-400">&lt;/&gt;</span>
+          <span class="text-sm font-medium tracking-tight text-white">Download Novaus</span>
+        </div>
+        <button onclick="closeDownloadModal()" class="text-zinc-500 hover:text-white font-mono text-xs px-2 py-1">
+          ESC
+        </button>
+      </div>
+
+      <p class="text-xs text-zinc-400 font-mono leading-relaxed mb-6">
+        v1.0.0 &middot; MIT &middot; Desktop · CLI · Mobile
+      </p>
+
+      <div class="space-y-2.5">
+        <button onclick="startDownload('Windows x64 (.exe)')" class="btn-ice w-full py-3 px-4 rounded text-xs font-mono font-medium flex items-center justify-between">
+          <span>Windows (x64 Installer)</span>
+          <span>68 MB &darr;</span>
+        </button>
+        <button onclick="startDownload('macOS Apple Silicon (.dmg)')" class="btn-dark w-full py-3 px-4 rounded text-xs font-mono flex items-center justify-between">
+          <span>macOS (Universal .dmg)</span>
+          <span>72 MB &darr;</span>
+        </button>
+        <button onclick="startDownload('Linux x86_64 (.AppImage)')" class="btn-dark w-full py-3 px-4 rounded text-xs font-mono flex items-center justify-between">
+          <span>Linux (AppImage / .deb)</span>
+          <span>65 MB &darr;</span>
+        </button>
+      </div>
+
+      <div id="download-status" class="mt-4 hidden font-mono text-[11px] text-[#dbe3ff] border-t border-white/10 pt-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="absolute top-0 left-0 right-0 z-40 px-6 sm:px-10 py-5">
+    <div class="flex items-center justify-between gap-3 sm:gap-6">
+      <a href="#hero" class="text-lg sm:text-xl font-bold tracking-[-0.01em] text-white shrink-0" style="font-family: 'Orbitron', sans-serif;">
+        novaus
+      </a>
+      <nav class="hidden md:flex items-center gap-7 text-[13px] text-zinc-400" aria-label="Main navigation">
+        <a href="#workbench" class="hover:text-white transition-colors">Product</a>
+        <a href="#providers" class="hover:text-white transition-colors">Models</a>
+        <a href="#workflow" class="hover:text-white transition-colors">Workflow</a>
+        <a href="https://github.com/aunixboss-spec/Novaus-IDE#readme" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Docs&nbsp;↗</a>
+        <a href="https://github.com/aunixboss-spec/Novaus-IDE" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">GitHub&nbsp;↗</a>
+      </nav>
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <a href="login.html" class="login-trigger px-2.5 py-2 text-[12px] sm:text-[13px] text-zinc-400 hover:text-white transition-colors">
+          Log in
+        </a>
+        <button onclick="openDownloadModal()" class="btn-ice px-4 py-2 rounded-[3px] font-mono text-[10px] font-medium uppercase tracking-[0.12em] shrink-0">
+          Download
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN SCROLLABLE PAGE ==================== -->
+  <main class="relative z-10">
+
+    <!-- SECTION 1: HERO -->
+    <section id="hero" class="min-h-screen flex flex-col items-center justify-center text-center px-5 pt-16 pb-12">
+      <div class="max-w-4xl mx-auto px-6 py-10 flex flex-col items-center">
+        <h1 class="text-4xl sm:text-6xl md:text-[64px] font-normal tracking-[-0.035em] leading-[1.08] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.98)]">
+          A coding agent<br />
+          for your codebase
+        </h1>
+
+        <button class="hero-word-roll" id="hero-word-roll" type="button" aria-label="Built for developers">
+          <span aria-hidden="true">Built for</span>
+          <span class="hero-roll-slot" id="hero-roll-slot" aria-hidden="true"></span>
+        </button>
+
+        <div class="mt-7 flex flex-row items-center justify-center gap-3">
+          <button
+            onclick="openDownloadModal()"
+            class="btn-ice px-6 py-3 rounded-[4px] text-[13px] font-medium"
+          >
+            Download
+          </button>
+          <a
+            href="#workbench"
+            class="btn-dark px-6 py-3 rounded-[4px] text-[13px] font-medium"
+          >
+            Learn more
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: PRODUCT SURFACES — one row, OpenCode-style compositions -->
+    <section id="workbench" class="pt-20 md:pt-28 pb-16 md:pb-20 px-4 sm:px-6 max-w-[1200px] mx-auto reveal">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+
+        <!-- DESKTOP — Thinking Sphere (WebGL) -->
+        <div class="flex flex-col">
+          <div class="relative w-full overflow-hidden bg-[#0a0a0c] border border-white/[0.07]" style="aspect-ratio: 3 / 3.55;">
+            <div class="desktop-sphere-wrap">
+              <canvas id="desktop-sphere" tabindex="0" role="img" aria-label="Thinking sphere"></canvas>
+            </div>
+          </div>
+          <div class="mt-4">
+            <h3 class="text-[15px] font-medium text-white tracking-tight">Desktop</h3>
+            <p class="mt-1.5 text-[13px] text-zinc-400 leading-snug">
+              Sessions, tabs, diffs, terminal and decompiler on macOS, Windows and Linux.
+            </p>
+            <button onclick="openDownloadModal()" class="mt-4 inline-flex items-center gap-2 bg-white text-black text-[13px] font-medium px-3.5 py-2 rounded-[3px] hover:bg-zinc-200 transition-colors">
+              Download
+            </button>
+          </div>
+        </div>
+
+        <!-- TERMINAL — void + soft-faded CLI panel bottom-right -->
+        <div class="flex flex-col">
+          <div class="terminal-screen relative w-full overflow-hidden border border-white/[0.07]" style="aspect-ratio: 3 / 3.55;" role="img" aria-label="Terminal build running with Claude Opus 5.5">
+            <div class="terminal-activity">
+              <div class="terminal-command-panel">
+                <span class="terminal-cursor" aria-hidden="true"></span>
+                <div class="terminal-command-line"><span class="terminal-command-name">Build</span><span class="terminal-command-separator">·</span><span>Claude Opus 5.5</span></div>
+              </div>
+              <div class="terminal-status" aria-hidden="true">
+                <span class="terminal-progress-track" aria-hidden="true"><span class="terminal-progress-bar"></span><span class="terminal-progress-lead"></span></span>
+                <span><span class="terminal-status-key">esc</span> <span class="terminal-status-hint">interrupt</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4">
+            <h3 class="text-[15px] font-medium text-white tracking-tight">Terminal</h3>
+            <p class="mt-1.5 text-[13px] text-zinc-400 leading-snug">
+              A fast terminal UI that works in any shell, editor or remote server.
+            </p>
+            <button onclick="openDownloadModal()" class="mt-4 inline-flex items-center gap-2 bg-white text-black text-[13px] font-medium px-3.5 py-2 rounded-[3px] hover:bg-zinc-200 transition-colors">
+              Install
+            </button>
+          </div>
+        </div>
+
+        <!-- MOBILE — app icon hero image -->
+        <div class="flex flex-col">
+          <div class="relative w-full overflow-hidden bg-[#0a0a0c] border border-white/[0.07]" style="aspect-ratio: 3 / 3.55;">
+            <img
+              src="assets/novaus-mobile.jpeg"
+              alt="Novaus app icon on a phone home screen"
+              class="absolute inset-0 w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="mt-4">
+            <h3 class="text-[15px] font-medium text-white tracking-tight">Mobile</h3>
+            <p class="mt-1.5 text-[13px] text-zinc-400 leading-snug">
+              Start, steer and approve sessions from your phone, wherever you are.
+            </p>
+            <button onclick="openDownloadModal()" class="mt-4 inline-flex items-center gap-2 bg-white text-black text-[13px] font-medium px-3.5 py-2 rounded-[3px] hover:bg-zinc-200 transition-colors">
+              Download
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SECTION 3: Bring your own subscription + tools (OpenCode-style) -->
+    <section id="providers" class="py-16 lg:py-24 px-5 sm:px-8 max-w-[1100px] mx-auto reveal">
+
+      <!-- BYO subscription -->
+      <div class="mx-auto max-w-[920px]">
+        <h2 class="text-center text-xl sm:text-2xl font-medium tracking-tight text-white">
+          Bring your own model
+        </h2>
+        <p class="mt-2 text-center text-sm text-zinc-500">Hosted providers and local runtimes, all in one place.</p>
+        <div class="provider-grid mt-6 grid grid-cols-4">
+            <!-- OpenAI -->
+            <div class="provider-card brand-openai"><img src="assets/brand-icons/openai.svg" alt=""><span>OpenAI</span></div>
+            <!-- Anthropic -->
+            <div class="provider-card brand-anthropic"><img src="assets/brand-icons/anthropic.svg" alt=""><span>Anthropic</span></div>
+            <!-- Gemini -->
+            <div class="provider-card brand-gemini"><img src="assets/brand-icons/gemini.svg" alt=""><span>Gemini</span></div>
+            <!-- xAI -->
+            <div class="provider-card brand-xai"><img src="assets/brand-icons/xai.svg" alt=""><span>xAI</span></div>
+            <!-- Ollama -->
+            <div class="provider-card brand-ollama"><img src="assets/brand-icons/ollama.svg" alt=""><span>Ollama</span></div>
+            <!-- Groq -->
+            <div class="provider-card brand-groq"><img src="assets/brand-icons/groq.svg" alt=""><span>Groq</span></div>
+            <!-- DeepSeek -->
+            <div class="provider-card brand-deepseek"><img src="assets/brand-icons/deepseek.svg" alt=""><span>DeepSeek</span></div>
+            <!-- Mistral -->
+            <div class="provider-card brand-mistral"><img src="assets/brand-icons/mistral.svg" alt=""><span>Mistral</span></div>
+            <!-- OpenRouter -->
+            <div class="provider-card brand-openrouter"><img src="assets/brand-icons/openrouter.svg" alt=""><span>OpenRouter</span></div>
+            <!-- Together -->
+            <div class="provider-card brand-together"><img src="assets/brand-icons/together.svg" alt=""><span>Together</span></div>
+            <!-- llama.cpp (Meta Llama stack) -->
+            <div class="provider-card brand-meta"><img src="assets/brand-icons/llama-cpp.svg" alt=""><span>llama<span class="brand-code">.cpp</span></span></div>
+          </div>
+      </div>
+
+      <div class="my-12 sm:my-16 border-t border-white/[0.06]"></div>
+
+      <!-- BYO tools -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <div class="lg:col-span-4">
+          <h2 class="text-xl sm:text-2xl font-medium tracking-tight text-white">
+            Integrations
+          </h2>
+        </div>
+        <div class="lg:col-span-8">
+          <p class="text-sm sm:text-[15px] text-zinc-400 leading-relaxed max-w-xl">
+            Connect services you already use via <span class="text-white underline underline-offset-2 decoration-white/30">MCP servers</span>,
+            extend the agent with <span class="text-white underline underline-offset-2 decoration-white/30">plugins</span>,
+            and teach it your workflows with <span class="text-white underline underline-offset-2 decoration-white/30">skills</span>.
+          </p>
+
+          <div class="tool-grid mt-6 grid grid-cols-2 sm:grid-cols-4">
+            <!-- GitHub -->
+            <div class="provider-card brand-github"><img src="assets/brand-icons/github.svg" alt=""><span>GitHub</span></div>
+            <!-- Linear -->
+            <div class="provider-card brand-linear"><img src="assets/brand-icons/linear.svg" alt=""><span>Linear</span></div>
+            <!-- Figma -->
+            <div class="provider-card brand-figma"><img src="assets/brand-icons/figma.svg" alt=""><span>Figma</span></div>
+            <!-- Sentry -->
+            <div class="provider-card brand-sentry"><img src="assets/brand-icons/sentry.svg" alt=""><span>Sentry</span></div>
+            <!-- Notion (Inter / system sans stack, same as Motion) -->
+            <div class="provider-card brand-system"><img src="assets/brand-icons/notion.svg" alt=""><span>Notion</span></div>
+            <!-- Slack -->
+            <div class="provider-card brand-slack"><img src="assets/brand-icons/slack.svg" alt=""><span>Slack</span></div>
+            <!-- Supabase -->
+            <div class="provider-card brand-supabase"><img src="assets/brand-icons/supabase.svg" alt=""><span>Supabase</span></div>
+            <!-- Stripe -->
+            <div class="provider-card brand-stripe"><img src="assets/brand-icons/stripe.svg" alt=""><span>Stripe</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: Local by default -->
+    <section id="focus" class="relative min-h-[78vh] md:min-h-[88vh] py-24 lg:py-32 px-5 sm:px-8 max-w-[1440px] mx-auto flex items-center reveal">
+      <div class="focus-stage">
+        <div class="focus-copy focus-copy-left">
+          <h2 class="text-[clamp(28px,3.4vw,52px)] font-normal tracking-[-0.03em] leading-[1.08] text-[#f2f2f5]">
+            Local by default.<br />
+            Any model.<br />
+            Your choice.
+          </h2>
+          <p class="mt-7 text-sm sm:text-base font-medium text-white">
+            Open source. MIT licensed. <span class="hl">Yours to fork.</span>
+          </p>
+        </div>
+
+        <div class="focus-copy focus-copy-right">
+          <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+            Files and keys stay on your machine. Point the agent at any provider above, or a local Ollama / llama.cpp endpoint. No account required to edit or run.
+          </p>
+          <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
+            <filter id="focus-goo-melt"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 255 -140"/></filter>
+          </svg>
+          <button class="focus-goo-button" id="focus-goo-button" type="button" aria-label="From idea to code">
+            <span aria-hidden="true">From idea to</span>
+            <span class="focus-goo-slot" id="focus-goo-slot" aria-hidden="true">
+              <span class="focus-goo-word" id="focus-goo-out">code</span>
+              <span class="focus-goo-word" id="focus-goo-in"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: RESEARCH WORKSPACE -->
+    <section id="workflow" class="pt-0 pb-24 lg:pb-28 px-5 sm:px-8 max-w-none mx-auto reveal">
+      <div class="max-w-[1462px] mx-auto">
+        <h2 class="max-w-[1200px] text-[38px] sm:text-[52px] font-normal tracking-[-0.04em] leading-[1.15]">
+          <span class="text-white">An agent that works in your project.</span>
+          <span class="text-zinc-500"> Search your codebase, trace the context across files, and review every change before you keep it.</span>
+        </h2>
+
+        <div class="lens-paragraph" data-lens-paragraph role="group" tabindex="0" aria-label="Your project lives across files, functions, and tests. Novaus follows those connections and brings the relevant lines into focus, while the rest of the code stays in view." aria-description="Move the pointer over the words or use the arrow keys to explore them.">
+          <p class="lens-paragraph-copy"></p>
+        </div>
+
+        <!-- Marker Text adapted from Kokonut UI, MIT license: https://github.com/kokonut-labs/kokonutui -->
+        <div class="marker-demo" data-marker-demo>
+          <img class="marker-paper-texture" src="assets/dark-grunge-style-texture-background.jpg" alt="" aria-hidden="true" />
+          <div class="marker-demo-inner">
+            <div class="marker-canvas">
+              <div class="marker-copy">
+                <h3>Notes that keep up with <mark data-marker="highlight">how fast you think</mark>.</h3>
+                <p>Every edit syncs <u data-marker="underline">the moment you stop typing</u>, search opens in <span data-marker="circle">under a second</span>, and your notes live in a <span data-marker="box">plain folder</span> you own. No accounts, no <s data-marker="strike">monthly fee</s> lock-in.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="workflow-demo">
+          <div class="wf-library" aria-label="Project files">
+            <div class="wf-library-top" aria-hidden="true">
+              <span class="wf-skeleton"></span><span class="wf-skeleton"></span>
+            </div>
+            <table class="wf-paper-table">
+              <thead><tr><th><span class="wf-check" style="background:transparent;border:1px solid #45454b"></span>File</th><th>Changes</th><th>Updated</th></tr></thead>
+              <tbody>
+                <tr class="wf-paper-row"><td><span class="wf-check">✓</span>src/validate.js</td><td>+5 lines</td><td>Now</td></tr>
+                <tr class="wf-paper-row"><td><span class="wf-check">✓</span>tests/auth.test.js</td><td>+17 −1</td><td>Now</td></tr>
+                <tr class="wf-paper-row"><td><span class="wf-check">✓</span>src/auth.js</td><td>Updated</td><td>Now</td></tr>
+                <tr class="wf-muted-row"><td><span class="wf-skeleton" style="width:188px"></span></td><td><span class="wf-skeleton" style="width:68px"></span></td><td><span class="wf-skeleton" style="width:38px"></span></td></tr>
+                <tr class="wf-muted-row"><td><span class="wf-skeleton" style="width:145px"></span></td><td><span class="wf-skeleton" style="width:68px"></span></td><td><span class="wf-skeleton" style="width:38px"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="workflow-chat" aria-label="Copilot conversation">
+            <div class="wf-user">Where is the login check handled?</div>
+            <div class="wf-answer">
+              <div class="wf-stream-response" data-streaming-ghost>
+                <p class="wf-stream-line"><span class="wf-stream-text" data-stream-text></span><span class="wf-ghost-text" data-ghost-text></span><span class="wf-ghost-accepted" data-ghost-accepted></span><button class="wf-ghost-accept" data-ghost-accept type="button" aria-label="Accept suggested test with Tab" hidden><kbd>Tab</kbd></button></p>
+              </div>
+              <div class="wf-ai-state" data-ai-loading>
+                <button class="wf-ai-toggle" type="button" aria-expanded="true" aria-controls="wf-ai-steps">
+                  <output class="wf-ai-current" aria-live="polite">Reading authentication flow</output>
+                  <span class="wf-ai-time" data-ai-time>0s</span>
+                  <svg class="wf-ai-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                    <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+                  </svg>
+                </button>
+                <ol class="wf-ai-steps" id="wf-ai-steps">
+                  <li class="wf-ai-step" data-ai-step data-status="done">
+                    <span class="wf-ai-rail" aria-hidden="true"><i></i></span>
+                    <span class="wf-ai-icon" aria-hidden="true"></span>
+                    <div class="wf-ai-step-body"><div class="wf-ai-label">Searching project files</div></div>
+                  </li>
+                  <li class="wf-ai-step" data-ai-step data-status="running">
+                    <span class="wf-ai-rail" aria-hidden="true"><i></i></span>
+                    <span class="wf-ai-icon" aria-hidden="true"></span>
+                    <div class="wf-ai-step-body">
+                      <div class="wf-ai-label">Reading authentication flow</div>
+                    </div>
+                  </li>
+                  <li class="wf-ai-step" data-ai-step data-status="pending">
+                    <span class="wf-ai-rail" aria-hidden="true"><i></i></span>
+                    <span class="wf-ai-icon" aria-hidden="true"></span>
+                    <div class="wf-ai-step-body"><div class="wf-ai-label">Updating password validation</div></div>
+                  </li>
+                  <li class="wf-ai-step" data-ai-step data-status="pending">
+                    <span class="wf-ai-icon" aria-hidden="true"></span>
+                    <div class="wf-ai-step-body"><div class="wf-ai-label">Running auth tests</div></div>
+                  </li>
+                </ol>
+                <div class="wf-ai-detail wf-ai-active-detail" aria-live="polite"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="workflow-features mt-16">
+          <div class="workflow-feature">
+            <h3>Your project, not a sandbox</h3>
+            <p>Work directly in your local folder with the files and tools you already use.</p>
+          </div>
+          <div class="workflow-feature">
+            <h3>Review before you keep it</h3>
+            <p>See each changed file and inspect the diff before accepting the result.</p>
+          </div>
+          <div class="workflow-feature">
+            <h3>One-click rollback</h3>
+            <p>Undo the whole agent turn in one click. Your project stays yours.</p>
+          </div>
+        </div>
+
+
+      </div>
+    </section>
+
+    <!-- ART PRINT: HALFTONE IMAGE (adapted from Animata, MIT) -->
+    <section id="print" aria-labelledby="print-title">
+      <div class="print-inner">
+        <div class="print-intro">
+          <h2 class="print-title" id="print-title">The monolith,<br />printed live.</h2>
+          <p class="print-lede">
+            No bitmap is baked in. A WebGL2 shader reads the drawing and prints it live in dots, lines, waves, or cross-hatching &mdash; in ink and paper colors. Pick a screen and watch it develop from the top down.
+          </p>
+        </div>
+
+        <figure class="print-sheet">
+          <div
+            class="halftone-image print-art"
+            data-halftone
+            data-print-stage
+            data-src="assets/halftone-art.jpg"
+            data-pattern="dots"
+            data-size="8"
+            data-contrast="1"
+            data-intro="1.6"
+          >
+            <img
+              src="assets/halftone-art.jpg"
+              width="1600"
+              height="1200"
+              alt="Halftone print of a faceted crystal monolith beside a shaded orb, with an orbit ring and stars over a dark horizon."
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+        </figure>
+
+        <div class="print-gallery">
+          <section
+            class="fan-gallery"
+            data-fan-gallery
+            aria-label="Fan gallery"
+            data-card-width="162"
+            data-aspect-ratio="0.8"
+            data-spacing="0.69"
+            data-curve="0.14"
+            data-tilt="14.5"
+            data-lift="42"
+            data-spread="0.2"
+            data-stack-from="left"
+            data-speed="0.7"
+            data-stagger="0.09"
+            data-bounce="0.35"
+            data-hover-speed="0.28"
+            data-radius="18"
+            data-entrance="stack"
+            data-trigger="scroll"
+            data-viewport-start="75"
+            data-once="true"
+          >
+            <div class="fan-gallery-stage">
+              <button type="button" class="fan-gallery-card" aria-label="Glass cube on a dark pedestal">
+                <img src="assets/orbit-tunnel/mavis-hopper-6mhc2gBMAyM-unsplash.webp" alt="Glass cube on a dark pedestal" draggable="false" decoding="async" />
+              </button>
+              <button type="button" class="fan-gallery-card" aria-label="Blue grain gradient">
+                <img src="assets/hero-artwork/02.webp" alt="Blue grain gradient" draggable="false" decoding="async" />
+              </button>
+              <button type="button" class="fan-gallery-card" data-scale="0.88" aria-label="Liquid glass orb">
+                <img src="assets/hero-artwork/04.webp" alt="Liquid glass orb" draggable="false" decoding="async" />
+              </button>
+              <button type="button" class="fan-gallery-card" aria-label="Reflective orbit tunnel">
+                <img src="assets/hero-artwork/05.webp" alt="Reflective orbit tunnel" draggable="false" decoding="async" />
+              </button>
+              <button type="button" class="fan-gallery-card" aria-label="White geometric architecture against a pale blue sky">
+                <img src="assets/orbit-tunnel/julien-moreau-688Fna1pwOQ-unsplash.webp" alt="White geometric architecture against a pale blue sky" draggable="false" decoding="async" />
+              </button>
+              <button type="button" class="fan-gallery-card" aria-label="Still water of Sløverfjorden in Lofoten mirroring the mountains">
+                <img src="assets/fractal-glass/mountain.webp" alt="Still water of Sløverfjorden in Lofoten mirroring the mountains" draggable="false" decoding="async" />
+              </button>
+            </div>
+          </section>
+
+          <div class="gallery-tiles">
+            <div
+              class="gallery-tile gallery-echo"
+              data-radial-echo
+              data-src="assets/gallery/novaus-logo.webp"
+              data-alt="Novaus logo floating over an animated radial gradient of violet, magenta, red, gold and blush echoes"
+            ></div>
+            <div
+              class="gallery-tile gallery-fractal"
+              data-fractal-glass
+              data-src="assets/fractal-glass/mountain.webp"
+              data-alt="Still water of Sløverfjorden in Lofoten mirroring the mountains"
+            ></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- LIVE ASCII SWEEP (WebGL2) -->
+    <section id="ascii-sweep" aria-labelledby="ascii-title">
+      <div class="ascii-inner">
+        <div class="ascii-intro">
+          <h2 class="ascii-title" id="ascii-title">Broken code,<br />made right in front of you.</h2>
+          <p class="ascii-lede">
+            Novaus doesn&rsquo;t just point at a bad line and walk away. It explains what went wrong, rewrites the function the way you would have written it yourself, and shows exactly what changed before anything touches your project. You approve every edit &mdash; the agent does the tedious part.
+          </p>
+        </div>
+
+        <div id="ascii-sweep-demo" class="ascii-demo">
+          <figure class="ascii-sheet">
+            <div class="ascii-window">
+              <div class="ascii-stage">
+                <div class="code-panel code-panel-bad">
+                  <div class="code-head"><span class="code-file">src/auth.js</span></div>
+                  <div class="code-body"><div class="code-line">export function validatePassword(email, password) {</div></div>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- GET STARTED / DOWNLOAD -->
+    <section id="get-started" aria-label="Get started with Novaus">
+      <div id="get-started-gradient" class="get-started-gradient" aria-hidden="true"></div>
+      <div class="get-started-inner">
+        <div class="install-card">
+          <div class="install-tabs" role="tablist" aria-label="Installation method">
+            <button class="install-tab" id="install-tab-github" type="button" role="tab" aria-selected="true" aria-controls="install-command" onclick="setInstallMode('github')">GitHub</button>
+            <button class="install-tab" id="install-tab-local" type="button" role="tab" aria-selected="false" aria-controls="install-command" onclick="setInstallMode('local')">Run locally</button>
+          </div>
+          <div class="install-command-row">
+            <span class="install-prompt" aria-hidden="true">$</span>
+            <code id="install-command">git clone https://github.com/aunixboss-spec/Novaus-IDE.git</code>
+            <button class="install-copy" type="button" aria-label="Copy command" title="Copy command" onclick="copyInstallCommand()">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="7" y="6" width="9" height="11" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+                <path d="M12.5 3.5H5A1.5 1.5 0 0 0 3.5 5v9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <span class="install-status" id="install-copy-status" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <!-- Footer with integrated graphite WebGL background -->
+    <footer class="site-footer" aria-label="Footer">
+      <div class="footer-curve" aria-hidden="true">
+        <canvas id="footer-curve"></canvas>
+      </div>
+
+      <div class="site-footer-inner">
+        <div class="site-footer-brand">
+          <a href="#" class="site-footer-mark"><span aria-hidden="true">&lt;/&gt;</span><span>novaus</span></a>
+          <p class="site-footer-pitch">One open-source coding agent for desktop, terminal, and mobile.</p>
+          <p class="site-footer-note">Work in your own project, choose any model, and keep your files and keys on your machine.</p>
+          <button onclick="openDownloadModal()" class="site-footer-download">DOWNLOAD NOVAUS <span aria-hidden="true">&nbsp;↗</span></button>
+        </div>
+
+        <nav class="site-footer-column" aria-label="Product links">
+          <h2>Product</h2>
+          <div class="site-footer-links">
+            <a href="#workbench">Desktop app</a>
+            <a href="#workbench">Terminal CLI</a>
+            <a href="#workbench">Mobile</a>
+            <button type="button" onclick="openDownloadModal()">Download</button>
+          </div>
+        </nav>
+
+        <nav class="site-footer-column" aria-label="Capabilities">
+          <h2>What it does</h2>
+          <div class="site-footer-links">
+            <a href="#workflow">Works in your project</a>
+            <a href="#workflow">Review every change</a>
+            <a href="#focus">Local-first workflow</a>
+            <a href="#providers">Any model, your choice</a>
+            <a href="#print">Live art print</a>
+            <a href="#ascii-sweep">ASCII sweep</a>
+          </div>
+        </nav>
+
+        <nav class="site-footer-column" aria-label="Models and integrations">
+          <h2>In your stack</h2>
+          <div class="site-footer-links">
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/openai.svg" alt="" aria-hidden="true">OpenAI</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/anthropic.svg" alt="" aria-hidden="true">Anthropic</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/gemini.svg" alt="" aria-hidden="true">Gemini</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/xai.svg" alt="" aria-hidden="true">xAI</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/openrouter.svg" alt="" aria-hidden="true">OpenRouter</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/ollama.svg" alt="" aria-hidden="true">Ollama</a>
+            <a class="site-footer-icon-link" href="#providers"><img src="assets/brand-icons/llama-cpp.svg" alt="" aria-hidden="true">llama.cpp</a>
+          </div>
+        </nav>
+      </div>
+
+    </footer>
+
+  </main>
+
+  <!-- ==================== SCRIPTS: UI & THREE.JS GLOSSY RAY-REFRACTED CRYSTAL ==================== -->
+  <script>
+    function openDownloadModal() {
+      const modal = document.getElementById('download-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+    }
+
+    function closeDownloadModal() {
+      const modal = document.getElementById('download-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+    }
+
+    function startDownload(platformLabel) {
+      const status = document.getElementById('download-status');
+      if (status) {
+        status.textContent = `Preparing ${platformLabel} package... Check your browser downloads.`;
+        status.classList.remove('hidden');
+      }
+    }
+
+    const installCommands = {
+      github: 'git clone https://github.com/aunixboss-spec/Novaus-IDE.git',
+      local: 'cd Novaus-IDE && npm install && npm start',
+    };
+
+    function setInstallMode(mode) {
+      if (!installCommands[mode]) return;
+      document.getElementById('install-command').textContent = installCommands[mode];
+      document.getElementById('install-tab-github').setAttribute('aria-selected', String(mode === 'github'));
+      document.getElementById('install-tab-local').setAttribute('aria-selected', String(mode === 'local'));
+      document.getElementById('install-copy-status').textContent = '';
+    }
+
+    async function copyInstallCommand() {
+      const command = document.getElementById('install-command').textContent;
+      const status = document.getElementById('install-copy-status');
+      let copied = false;
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(command);
+          copied = true;
+        }
+      } catch (_) {}
+
+      if (!copied) {
+        const field = document.createElement('textarea');
+        field.value = command;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        field.remove();
+      }
+
+      status.textContent = copied ? 'Command copied to clipboard.' : 'Could not copy. Select the command to copy it manually.';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDownloadModal();
+    });
+
+    function initScrollReveal() {
+      document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible'));
+    }
+
+    function initMarkerText() {
+      const demo = document.querySelector('[data-marker-demo]');
+      const canvas = demo?.querySelector('.marker-canvas');
+      const copy = demo?.querySelector('.marker-copy');
+      if (!demo || !canvas || !copy) return;
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const colors = { highlight: '#facc15', underline: '#f97316', circle: '#2563eb', box: '#16a34a', strike: '#dc2626' };
+      let underSvg;
+      let overSvg;
+      let strokes = [];
+      let totalTime = 0;
+      let drawn = false;
+      let started = false;
+      let finishTimer;
+      let resizeObserver;
+
+      const svgEl = (name) => document.createElementNS(ns, name);
+      const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+      const pointPath = (points, close = false) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ') + (close ? ' Z' : '');
+      const seededRandom = (seed) => () => {
+        const x = Math.sin(seed++ * 12.9898) * 43758.5453;
+        return x - Math.floor(x);
+      };
+
+      function createLayer(className, width, height) {
+        const svg = svgEl('svg');
+        svg.setAttribute('class', `marker-svg ${className}`);
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('width', width);
+        svg.setAttribute('height', height);
+        return svg;
+      }
+
+      function addAnimatedPath(path, length, delay, speed, width, color) {
+        const duration = clamp(length / speed, 260, 820);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', color);
+        path.setAttribute('stroke-width', width);
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('stroke-dasharray', length + 2);
+        path.setAttribute('stroke-dashoffset', length + 2);
+        const transition = `stroke-dashoffset ${duration}ms cubic-bezier(.45,.05,.25,1) ${delay}ms`;
+        if (!reduced) path.style.transition = transition;
+        strokes.push({ path, length: length + 2, delay, duration, transition });
+        return duration;
+      }
+
+      function build() {
+        const box = canvas.getBoundingClientRect();
+        const width = Math.max(1, box.width);
+        const height = Math.max(1, box.height);
+        underSvg?.remove();
+        overSvg?.remove();
+        underSvg = createLayer('marker-svg-under', width, height);
+        overSvg = createLayer('marker-svg-over', width, height);
+        canvas.insertBefore(underSvg, copy);
+        canvas.insertBefore(overSvg, copy.nextSibling);
+        strokes = [];
+        totalTime = 0;
+        let clock = 0;
+
+        copy.querySelectorAll('[data-marker]').forEach((el, markIndex) => {
+          const type = el.dataset.marker;
+          const color = colors[type] || colors.highlight;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1);
+          const base = canvas.getBoundingClientRect();
+          const random = seededRandom((el.textContent || '').split('').reduce((n, c) => n + c.charCodeAt(0), markIndex + 17));
+          rects.forEach((rect, lineIndex) => {
+            const x = rect.left - base.left;
+            const y = rect.top - base.top;
+            const w = rect.width;
+            const h = rect.height;
+            const penWidth = clamp(h * .085, 1.6, 4.5);
+            const inset = 2 + random() * 2;
+            let d = '';
+            let length = 0;
+            let target = overSvg;
+            let speed = .9;
+
+            if (type === 'highlight') {
+              target = underSvg;
+              speed = 1.15;
+              const x0 = x - 3 - random() * 2;
+              const x1 = x + w + 3 + random() * 3;
+              const y0 = y + h * .08;
+              const y1 = y + h * .96;
+              const tilt = (random() - .5) * 2.5;
+              const steps = Math.max(5, Math.round(w / 18));
+              const top = [], bottom = [];
+              for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                top.push([x0 + (x1 - x0) * t, y0 + Math.sin(t * Math.PI * 2 + random()) * .7 + tilt * (t - .5)]);
+                bottom.push([x1 - (x1 - x0) * t, y1 + Math.sin(t * Math.PI * 2 + random()) * .7 + tilt * (t - .5)]);
+              }
+              const shape = svgEl('path');
+              shape.setAttribute('d', pointPath([...top, ...bottom], true));
+              shape.setAttribute('fill', color);
+              shape.setAttribute('fill-opacity', '.42');
+              const maskId = `marker-mask-${markIndex}-${lineIndex}`;
+              const defs = svgEl('defs');
+              const mask = svgEl('mask');
+              mask.setAttribute('id', maskId);
+              mask.setAttribute('maskUnits', 'userSpaceOnUse');
+              mask.setAttribute('x', '0'); mask.setAttribute('y', '0');
+              mask.setAttribute('width', width); mask.setAttribute('height', height);
+              const pen = svgEl('path');
+              const penD = `M${x0 - h * .12} ${y + h * .52} L${x1 + h * .12} ${y + h * .52 + tilt * .4}`;
+              pen.setAttribute('d', penD);
+              pen.setAttribute('stroke', 'white');
+              pen.setAttribute('stroke-width', h * 1.65);
+              pen.setAttribute('stroke-linecap', 'butt');
+              const penLength = Math.hypot((x1 + h * .12) - (x0 - h * .12), tilt * .4);
+              const duration = addAnimatedPath(pen, penLength, clock, speed, h * 1.65, 'white');
+              mask.appendChild(pen); defs.appendChild(mask); underSvg.appendChild(defs);
+              shape.setAttribute('mask', `url(#${maskId})`);
+              underSvg.appendChild(shape);
+              clock += duration + 60;
+              return;
+            }
+
+            if (type === 'underline' || type === 'strike') {
+              const x0 = x - inset;
+              const x1 = x + w + inset;
+              const baseY = type === 'strike' ? y + h * .56 : y + h + Math.max(2, h * .04);
+              const bow = (random() - .5) * 3;
+              const slope = (random() - .5) * (type === 'strike' ? 4 : 2.4);
+              d = `M${x0} ${baseY} Q${(x0 + x1) / 2} ${baseY + bow} ${x1} ${baseY + slope}`;
+              length = Math.hypot(x1 - x0, slope - bow) + Math.abs(bow);
+            } else if (type === 'circle') {
+              const cx = x + w / 2, cy = y + h / 2;
+              const rx = w / 2 + 8, ry = h / 2 + 4;
+              const start = -Math.PI * .68, sweep = Math.PI * 2 + .5;
+              const points = [];
+              for (let i = 0; i <= 56; i++) {
+                const t = i / 56, a = start + sweep * t;
+                const wobble = Math.sin(t * Math.PI * 5 + markIndex) * 1.1 + (random() - .5) * .6;
+                const grow = .98 + .04 * t;
+                points.push([cx + Math.cos(a) * (rx + wobble) * grow, cy + Math.sin(a) * (ry + wobble) * grow]);
+              }
+              d = pointPath(points);
+              length = 2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2) + 10;
+            } else if (type === 'box') {
+              const x0 = x - 5 - random() * 2, y0 = y - 3;
+              const x1 = x + w + 5 + random() * 2, y1 = y + h + 3;
+              const points = [[x0, y0], [(x0 + x1) / 2, y0 + (random() - .5) * 2], [x1, y0 + (random() - .5) * 2], [x1 + (random() - .5) * 2, (y0 + y1) / 2], [x1, y1], [(x0 + x1) / 2, y1 + (random() - .5) * 2], [x0, y1], [x0 + (random() - .5) * 2, (y0 + y1) / 2], [x0, y0]];
+              d = pointPath(points);
+              length = 2 * (w + 10 + h + 6);
+            }
+
+            const path = svgEl('path');
+            path.setAttribute('d', d);
+            target.appendChild(path);
+            const duration = addAnimatedPath(path, length, clock, speed, penWidth, color);
+            clock += duration + 60;
+          });
+          clock += 140;
+        });
+        totalTime = Math.max(0, clock - 140);
+        if (drawn) strokes.forEach(({ path }) => path.setAttribute('stroke-dashoffset', '0'));
+      }
+
+      function play() {
+        window.clearTimeout(finishTimer);
+        started = true;
+        strokes.forEach(({ path, length }) => {
+          path.style.transition = 'none';
+          path.setAttribute('stroke-dashoffset', length);
+        });
+        void canvas.offsetWidth;
+        strokes.forEach(({ path, transition }) => {
+          path.style.transition = reduced ? 'none' : transition;
+        });
+        if (reduced) {
+          strokes.forEach(({ path }) => path.setAttribute('stroke-dashoffset', '0'));
+          drawn = true;
+          return;
+        }
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          strokes.forEach(({ path }) => path.setAttribute('stroke-dashoffset', '0'));
+          finishTimer = window.setTimeout(() => {
+            drawn = true;
+          }, totalTime);
+        }));
+      }
+
+      build();
+      document.fonts?.ready.then(() => { build(); if (started) play(); });
+      if ('ResizeObserver' in window) {
+        resizeObserver = new ResizeObserver(() => { build(); if (started) play(); });
+        resizeObserver.observe(canvas);
+      }
+      if (reduced || !('IntersectionObserver' in window)) {
+        play();
+      } else {
+        const observer = new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) {
+            play();
+            observer.disconnect();
+          }
+        }, { threshold: .6 });
+        observer.observe(demo);
+      }
+    }
+
+    function initStreamingGhostDemo() {
+      const root = document.querySelector('[data-streaming-ghost]');
+      if (!root) return;
+      const stream = root.querySelector('[data-stream-text]');
+      const ghost = root.querySelector('[data-ghost-text]');
+      const accepted = root.querySelector('[data-ghost-accepted]');
+      const acceptButton = root.querySelector('[data-ghost-accept]');
+      const reply = 'Found it in src/auth.js, and traced the related session logic.';
+      const suggestion = ' I can add coverage for empty passwords.';
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let available = false;
+      let started = false;
+
+      const showSuggestion = () => {
+        ghost.textContent = suggestion;
+        available = true;
+        acceptButton.hidden = false;
+      };
+
+      const acceptSuggestion = () => {
+        if (!available) return;
+        available = false;
+        ghost.textContent = '';
+        acceptButton.hidden = true;
+        [...suggestion].forEach((character, index) => {
+          const letter = document.createElement('span');
+          letter.className = 'wf-ghost-char';
+          letter.style.setProperty('--letter-index', index);
+          letter.textContent = character;
+          accepted.appendChild(letter);
+        });
+      };
+
+      acceptButton.addEventListener('click', acceptSuggestion);
+      acceptButton.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab' && available) {
+          event.preventDefault();
+          acceptSuggestion();
+        }
+      });
+
+      const start = () => {
+        if (started) return;
+        started = true;
+        if (reducedMotion) {
+          stream.textContent = reply;
+          showSuggestion();
+          return;
+        }
+        const words = reply.split(' ');
+        words.forEach((word, index) => {
+          window.setTimeout(() => {
+            stream.textContent += `${index ? ' ' : ''}${word}`;
+            if (index === words.length - 1) showSuggestion();
+          }, index * 75);
+        });
+      };
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) {
+            start();
+            observer.disconnect();
+          }
+        }, { threshold: .25 });
+        observer.observe(root);
+      } else {
+        start();
+      }
+    }
+
+    function initAiLoadingDemo() {
+      document.querySelectorAll('[data-ai-loading]').forEach((root) => {
+        const button = root.querySelector('.wf-ai-toggle');
+        const list = root.querySelector('.wf-ai-steps');
+        const currentLabel = root.querySelector('.wf-ai-current');
+        const detail = root.querySelector('.wf-ai-active-detail');
+        const timerLabel = root.querySelector('[data-ai-time]');
+        const rows = [...root.querySelectorAll('[data-ai-step]')];
+        const stepDetails = [
+          ['scanning src and tests', 'found 4 authentication files'],
+          ['opening src/auth.js', 'tracing password validation'],
+          ['adding empty-password guard', 'covering the required-field case'],
+          ['running tests/auth.test.js', 'checking all auth cases'],
+        ];
+        const tickMs = 750;
+        let step = 1;
+        let line = 0;
+        let startedAt = 0;
+        let finishedAt = 0;
+        let visible = !('IntersectionObserver' in window);
+        let timeout;
+
+        const setCurrentLabel = (text) => {
+          if (currentLabel.textContent === text) return;
+          currentLabel.textContent = text;
+          if (typeof currentLabel.animate === 'function') {
+            currentLabel.animate(
+              [{ opacity: 0.45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
+              { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+            );
+          }
+        };
+
+        const addDetailLine = (text, lineIndex) => {
+          const log = document.createElement('div');
+          log.className = 'wf-ai-log';
+          log.dataset.entering = 'true';
+          const number = document.createElement('span');
+          number.className = 'wf-ai-log-number';
+          number.textContent = String(lineIndex + 1);
+          const message = document.createElement('span');
+          message.className = 'wf-ai-log-text';
+          message.textContent = text;
+          log.append(number, message);
+          detail.append(log);
+        };
+
+        const render = () => {
+          rows.forEach((row, index) => {
+            const status = index < step ? 'done' : index === step ? 'running' : 'pending';
+            row.dataset.status = status;
+          });
+
+          const visibleLines = step < rows.length ? stepDetails[step].slice(0, line) : [];
+          const previousLines = detail.dataset.lines ? detail.dataset.lines.split('\u001f') : [];
+          const keepsExistingLines = previousLines.every((text, index) => visibleLines[index] === text) && visibleLines.length >= previousLines.length;
+          if (keepsExistingLines) {
+            visibleLines.slice(previousLines.length).forEach(addDetailLine);
+          } else {
+            detail.querySelectorAll('.wf-ai-log').forEach((log) => {
+              if (typeof log.animate === 'function') {
+                const animation = log.animate(
+                  [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-3px)' }],
+                  { duration: 140, easing: 'ease-out' }
+                );
+                animation.onfinish = () => log.remove();
+              } else {
+                log.remove();
+              }
+            });
+          }
+          detail.dataset.lines = visibleLines.join('\u001f');
+
+          if (step >= rows.length) {
+            const seconds = Math.max(1, Math.floor((finishedAt - startedAt) / 1000));
+            setCurrentLabel(`Worked for ${seconds}s`);
+            timerLabel.textContent = `${rows.length} steps`;
+          } else {
+            setCurrentLabel(rows[step].querySelector('.wf-ai-label').textContent);
+            timerLabel.textContent = `${startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0}s`;
+          }
+        };
+
+        const schedule = (delay = tickMs) => {
+          clearTimeout(timeout);
+          if (visible && step < rows.length) timeout = setTimeout(advance, delay);
+        };
+
+        const advance = () => {
+          if (step >= rows.length) return;
+          if (line < stepDetails[step].length) {
+            line += 1;
+          } else {
+            step += 1;
+            line = 0;
+            if (step >= rows.length) finishedAt = Date.now();
+          }
+          render();
+          schedule(step >= rows.length ? 250 : tickMs);
+        };
+
+        button.addEventListener('click', () => {
+          const expanded = button.getAttribute('aria-expanded') === 'true';
+          button.setAttribute('aria-expanded', String(!expanded));
+          list.hidden = expanded;
+        });
+
+        if ('IntersectionObserver' in window) {
+          const observer = new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            if (visible) {
+              if (!startedAt) startedAt = Date.now();
+              schedule(0);
+            }
+            else clearTimeout(timeout);
+          });
+          observer.observe(root);
+        }
+
+        if (visible) startedAt = Date.now();
+        render();
+        schedule();
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // THREE.JS: HIGH-GLOSS RAY-REFRACTED CRYSTAL (PURE BLACK GLASS + CRISP SPECULARS)
+    // -------------------------------------------------------------------------
+    function initCrystalScene() {
+      const container = document.getElementById('webgl-container');
+      if (!container || typeof THREE === 'undefined') return;
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(
+        38,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+      camera.position.set(0, 0, 6.2);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance',
+        });
+      } catch (error) {
+        console.warn('WebGL crystal scene is unavailable in this browser.', error);
+        return;
+      }
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const noiseGLSL = `
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+        vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+        float snoise(vec3 v) {
+          const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+          const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+          vec3 i  = floor(v + dot(v, C.yyy));
+          vec3 x0 = v - i + dot(i, C.xxx);
+          vec3 g = step(x0.yzx, x0.xyz);
+          vec3 l = 1.0 - g;
+          vec3 i1 = min(g.xyz, l.zxy);
+          vec3 i2 = max(g.xyz, l.zxy);
+          vec3 x1 = x0 - i1 + C.xxx;
+          vec3 x2 = x0 - i2 + C.yyy;
+          vec3 x3 = x0 - D.yyy;
+          i = mod289(i);
+          vec4 p = permute(permute(permute(
+                    i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                  + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                  + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+          float n_ = 0.142857142857;
+          vec3 ns = n_ * D.wyz - D.xzx;
+          vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+          vec4 x_ = floor(j * ns.z);
+          vec4 y_ = floor(j - 7.0 * x_);
+          vec4 x = x_ * ns.x + ns.yyyy;
+          vec4 y = y_ * ns.x + ns.yyyy;
+          vec4 h = 1.0 - abs(x) - abs(y);
+          vec4 b0 = vec4(x.xy, y.xy);
+          vec4 b1 = vec4(x.zw, y.zw);
+          vec4 s0 = floor(b0) * 2.0 + 1.0;
+          vec4 s1 = floor(b1) * 2.0 + 1.0;
+          vec4 sh = -step(h, vec4(0.0));
+          vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+          vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+          vec3 p0 = vec3(a0.xy, h.x);
+          vec3 p1 = vec3(a0.zw, h.y);
+          vec3 p2 = vec3(a1.xy, h.z);
+          vec3 p3 = vec3(a1.zw, h.w);
+          vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+          p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+          vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m * m;
+          return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+        }
+
+        float hashGrain(vec2 p) {
+          return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+        }
+      `;
+
+      // -----------------------------------------------------------------------
+      // CLEAN POLYHEDRAL GEMSTONE GEOMETRY
+      // -----------------------------------------------------------------------
+      function createGlossyCrystalGeometry() {
+        const V = {
+          topApex:    new THREE.Vector3(-0.07,  2.05,  0.04),
+          topRight:   new THREE.Vector3( 0.44,  1.72,  0.14),
+          upLeftOut:  new THREE.Vector3(-0.98,  1.06,  0.12),
+          upLeftIn:   new THREE.Vector3(-0.16,  1.32,  0.66),
+          upMidTop:   new THREE.Vector3( 0.48,  1.45,  0.42),
+          upRightOut: new THREE.Vector3( 0.72,  1.15, -0.08),
+
+          shLeftOut:  new THREE.Vector3(-1.12,  0.62, -0.05),
+          shLeftIn:   new THREE.Vector3(-0.88,  0.54,  0.48),
+          shRightIn:  new THREE.Vector3( 0.84,  0.52,  0.44),
+          shRightOut: new THREE.Vector3( 1.04,  0.55, -0.10),
+
+          gdLeftOut:  new THREE.Vector3(-1.26, -0.32, -0.06),
+          gdLeftIn:   new THREE.Vector3(-1.08, -0.58,  0.46),
+          gdRightIn:  new THREE.Vector3( 1.06, -0.54,  0.46),
+          gdRightOut: new THREE.Vector3( 1.24, -0.46, -0.05),
+
+          pvLeftOut:  new THREE.Vector3(-0.92, -1.04,  0.08),
+          pvLeftIn:   new THREE.Vector3(-0.56, -1.18,  0.44),
+          pvRightIn:  new THREE.Vector3( 0.56, -1.24,  0.42),
+          pvRightOut: new THREE.Vector3( 0.94, -1.02,  0.05),
+
+          botApex:    new THREE.Vector3(-0.05, -2.02,  0.04),
+
+          bkTop:      new THREE.Vector3(-0.04,  1.35, -0.68),
+          bkMidLeft:  new THREE.Vector3(-0.82,  0.10, -0.74),
+          bkMidRight: new THREE.Vector3( 0.82,  0.10, -0.74),
+          bkLow:      new THREE.Vector3(-0.04, -1.15, -0.66),
+        };
+
+        const facetDefs = [
+          [V.topApex, V.upLeftOut, V.shLeftIn, V.upLeftIn],
+          [V.topApex, V.upLeftIn, V.upMidTop, V.topRight],
+          [V.topApex, V.topRight, V.upRightOut],
+          [V.upLeftIn, V.shLeftIn, V.shRightIn, V.upMidTop],
+          [V.upMidTop, V.shRightIn, V.upRightOut],
+          [V.shLeftIn, V.gdLeftIn, V.gdRightIn, V.shRightIn],
+          [V.upLeftOut, V.shLeftOut, V.shLeftIn],
+          [V.shLeftOut, V.gdLeftOut, V.gdLeftIn, V.shLeftIn],
+          [V.gdLeftOut, V.pvLeftOut, V.pvLeftIn, V.gdLeftIn],
+          [V.upRightOut, V.shRightIn, V.shRightOut],
+          [V.shRightIn, V.gdRightIn, V.gdRightOut, V.shRightOut],
+          [V.gdRightIn, V.pvRightIn, V.pvRightOut, V.gdRightOut],
+          [V.gdLeftIn, V.pvLeftIn, V.pvRightIn, V.gdRightIn],
+          [V.pvLeftOut, V.botApex, V.pvLeftIn],
+          [V.pvLeftIn, V.botApex, V.pvRightIn],
+          [V.pvRightIn, V.botApex, V.pvRightOut],
+          [V.topApex, V.bkTop, V.upLeftOut],
+          [V.topApex, V.upRightOut, V.bkTop],
+          [V.upLeftOut, V.bkTop, V.bkMidLeft, V.shLeftOut],
+          [V.shLeftOut, V.bkMidLeft, V.gdLeftOut],
+          [V.gdLeftOut, V.bkMidLeft, V.bkLow, V.pvLeftOut],
+          [V.pvLeftOut, V.bkLow, V.botApex],
+          [V.upRightOut, V.shRightOut, V.bkMidRight, V.bkTop],
+          [V.shRightOut, V.gdRightOut, V.bkMidRight],
+          [V.gdRightOut, V.pvRightOut, V.bkLow, V.bkMidRight],
+          [V.pvRightOut, V.botApex, V.bkLow],
+          [V.bkTop, V.bkMidRight, V.bkLow, V.bkMidLeft],
+        ];
+
+        const positions = [];
+        const facetNormals = [];
+
+        function pushTriangle(a, b, c, fNormal) {
+          let p1 = b;
+          let p2 = c;
+          const winding = new THREE.Vector3().subVectors(b, a)
+            .cross(new THREE.Vector3().subVectors(c, a));
+          if (winding.dot(fNormal) < 0) {
+            p1 = c;
+            p2 = b;
+          }
+          positions.push(a.x, a.y, a.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+          facetNormals.push(
+            fNormal.x, fNormal.y, fNormal.z,
+            fNormal.x, fNormal.y, fNormal.z,
+            fNormal.x, fNormal.y, fNormal.z
+          );
+        }
+
+        function pushSubdividedTriangle(vA, vB, vC, fNormal, steps) {
+          for (let i = 0; i < steps; i++) {
+            for (let j = 0; j < steps - i; j++) {
+              const u0 = i / steps, v0 = j / steps;
+              const u1 = (i + 1) / steps, v1 = j / steps;
+              const u2 = i / steps, v2 = (j + 1) / steps;
+
+              const p0 = new THREE.Vector3().addScaledVector(vA, 1 - u0 - v0).addScaledVector(vB, u0).addScaledVector(vC, v0);
+              const p1 = new THREE.Vector3().addScaledVector(vA, 1 - u1 - v1).addScaledVector(vB, u1).addScaledVector(vC, v1);
+              const p2 = new THREE.Vector3().addScaledVector(vA, 1 - u2 - v2).addScaledVector(vB, u2).addScaledVector(vC, v2);
+
+              pushTriangle(p0, p1, p2, fNormal);
+
+              if (i + j < steps - 1) {
+                const u3 = (i + 1) / steps, v3 = (j + 1) / steps;
+                const p3 = new THREE.Vector3().addScaledVector(vA, 1 - u3 - v3).addScaledVector(vB, u3).addScaledVector(vC, v3);
+                pushTriangle(p1, p3, p2, fNormal);
+              }
+            }
+          }
+        }
+
+        const SUBDIV = 12;
+
+        facetDefs.forEach((pts) => {
+          for (let k = 1; k < pts.length - 1; k++) {
+            const a = pts[0], b = pts[k], c = pts[k + 1];
+            const fNormal = new THREE.Vector3()
+              .subVectors(b, a)
+              .cross(new THREE.Vector3().subVectors(c, a))
+              .normalize();
+            const triangleCenter = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
+            if (fNormal.dot(triangleCenter) < 0) fNormal.negate();
+            pushSubdividedTriangle(a, b, c, fNormal, SUBDIV);
+          }
+        });
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('aFacetNormal', new THREE.Float32BufferAttribute(facetNormals, 3));
+        return geo;
+      }
+
+      const crystalGeo = createGlossyCrystalGeometry();
+
+      const crystalUniforms = {
+        uTime: { value: 0 },
+        uMorph: { value: 0.0 },
+        uScale: { value: 1.05 },
+        uOpacity: { value: 1.0 },
+        uGlow: { value: 1.0 },
+      };
+
+      const crystalMat = new THREE.ShaderMaterial({
+        uniforms: crystalUniforms,
+        transparent: true,
+        depthWrite: true,
+        side: THREE.FrontSide,
+        extensions: {
+          derivatives: true
+        },
+        vertexShader: `
+          attribute vec3 aFacetNormal;
+
+          uniform float uTime;
+          uniform float uMorph;
+          uniform float uScale;
+
+          varying vec3 vViewDir;
+          varying vec3 vSmoothNormal;
+          varying vec3 vFacetNormal;
+          varying vec3 vLocalPos;
+          varying vec3 vLocalFacetNormal;
+          varying vec3 vLocalViewDir;
+          varying float vHarmonic;
+          varying float vMorph;
+
+          ${noiseGLSL}
+
+          float symphonicField(vec3 dir, float t) {
+            float h1 = sin(dir.y * 5.0 + t * 1.15) * cos(dir.x * 4.0 - t * 0.85);
+            float h2 = sin((dir.x + dir.z) * 6.5 - t * 1.45) * 0.55;
+            float h3 = cos((dir.y - dir.z) * 8.0 + t * 1.85) * 0.30;
+            float organic = snoise(dir * 1.85 + vec3(t * 0.28, -t * 0.24, t * 0.22)) * 0.65;
+            return (h1 * 0.42 + h2 * 0.32 + h3 * 0.22 + organic * 0.55);
+          }
+
+          void main() {
+            vLocalPos = position;
+            vLocalFacetNormal = normalize(aFacetNormal);
+
+            // Более плавная и мягкая кривая smoothstep для морфинга
+            float m = clamp(uMorph, 0.0, 1.0);
+
+            vec3 dir = normalize(position);
+            float h = symphonicField(dir, uTime);
+            vHarmonic = h;
+
+            float breath = 1.0 + sin(uTime * 1.1) * 0.01;
+            vec3 corePos = dir * (1.04 * breath + h * 0.035);
+
+            float eps = 0.025;
+            vec3 up = abs(dir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+            vec3 tangent = normalize(cross(up, dir));
+            vec3 bitangent = cross(dir, tangent);
+
+            vec3 d1 = normalize(dir + tangent * eps);
+            vec3 d2 = normalize(dir + bitangent * eps);
+            vec3 p0 = dir * (1.04 * breath + h * 0.035);
+            vec3 p1 = d1 * (1.04 * breath + symphonicField(d1, uTime) * 0.035);
+            vec3 p2 = d2 * (1.04 * breath + symphonicField(d2, uTime) * 0.035);
+            vec3 orbNormal = normalize(cross(p1 - p0, p2 - p0));
+
+            vMorph = m;
+
+            vec3 finalPos = mix(position, corePos, m);
+            finalPos *= 1.0 + sin(m * 3.14159265) * 0.025;
+            finalPos *= uScale;
+
+            vec4 worldPos = modelMatrix * vec4(finalPos, 1.0);
+            vViewDir = normalize(cameraPosition - worldPos.xyz);
+            mat3 modelRotation = mat3(modelMatrix);
+            vLocalViewDir = normalize(vec3(
+              dot(vViewDir, modelRotation[0]),
+              dot(vViewDir, modelRotation[1]),
+              dot(vViewDir, modelRotation[2])
+            ));
+            vFacetNormal = normalize(modelRotation * aFacetNormal);
+            vSmoothNormal = normalize(modelRotation * orbNormal);
+
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uMorph;
+          uniform float uGlow;
+          uniform float uOpacity;
+
+          varying vec3 vViewDir;
+          varying vec3 vSmoothNormal;
+          varying vec3 vFacetNormal;
+          varying vec3 vLocalPos;
+          varying vec3 vLocalFacetNormal;
+          varying vec3 vLocalViewDir;
+          varying float vHarmonic;
+          varying float vMorph;
+
+          ${noiseGLSL}
+
+          vec3 sampleGlossyStudio(vec3 dir) {
+            vec3 d = normalize(dir);
+            float softFill = 0.35 + 0.65 * smoothstep(-0.75, 0.85, d.y);
+            vec3 col = vec3(0.014, 0.016, 0.022) * softFill;
+
+            float dTopLeft = dot(d, normalize(vec3(-0.62, 0.62, 0.48)));
+            float topLeftPanel = smoothstep(0.70, 0.84, dTopLeft);
+            float topLeftHotCore = smoothstep(0.92, 0.96, dTopLeft);
+            col += vec3(0.78, 0.86, 0.96) * topLeftPanel * 0.82;
+            col += vec3(1.0, 1.0, 1.0) * topLeftHotCore * 1.45;
+
+            float dBotRight = dot(d, normalize(vec3(0.68, -0.58, 0.44)));
+            float botRightStrip = smoothstep(0.70, 0.84, dBotRight);
+            col += vec3(0.92, 0.95, 1.0) * botRightStrip * 1.1;
+
+            float dLeftRim = dot(d, normalize(vec3(-0.88, -0.08, 0.46)));
+            float leftRimPanel = smoothstep(0.72, 0.86, dLeftRim);
+            col += vec3(0.82, 0.88, 0.96) * leftRimPanel * 0.92;
+
+            float dBackLav = dot(d, normalize(vec3(0.32, -0.36, -0.87)));
+            float backLavPanel = smoothstep(0.68, 0.86, dBackLav);
+            col += vec3(0.62, 0.68, 0.78) * backLavPanel * 0.5;
+
+            float pin1 = pow(max(0.0, dot(d, normalize(vec3(-0.18, 0.92, 0.34)))), 180.0);
+            float pin2 = pow(max(0.0, dot(d, normalize(vec3(0.22, -0.91, 0.35)))), 160.0);
+            float pin3 = pow(max(0.0, dot(d, normalize(vec3(-0.78, 0.44, 0.44)))), 140.0);
+            col += vec3(1.0) * (pin1 * 1.8 + pin2 * 1.55 + pin3 * 1.35);
+
+            return col;
+          }
+
+          vec3 traceCrystalRay(vec3 pos, vec3 viewDir, vec3 localViewDir, vec3 worldNormal, vec3 localNormal, float ior) {
+            vec3 N = normalize(worldNormal);
+            vec3 I = -normalize(viewDir);
+
+            float cosTheta = clamp(dot(-I, N), 0.0, 1.0);
+            float f0 = pow((1.0 - ior) / (1.0 + ior), 2.0);
+            float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosTheta, 5.0);
+
+            vec3 reflDir = reflect(I, N);
+            vec3 extReflection = sampleGlossyStudio(reflDir);
+
+            vec3 localI = -normalize(localViewDir);
+            vec3 refrDir = refract(localI, normalize(localNormal), 1.0 / ior);
+            if (dot(refrDir, refrDir) < 0.000001) {
+              return extReflection;
+            }
+
+            vec3 invScale = vec3(1.0 / 1.18, 1.0 / 1.98, 1.0 / 0.72);
+            vec3 p = pos * invScale;
+            vec3 d = normalize(refrDir * invScale);
+
+            float b = dot(p, d);
+            float c = dot(p, p) - 1.0;
+            float disc = b * b - c;
+            if (disc < 0.0001) return extReflection;
+            float tHit = -b + sqrt(disc);
+            if (tHit < 0.001) return extReflection;
+
+            vec3 hitPos = (p + d * tHit) / invScale;
+
+            vec3 nRaw = hitPos * invScale * invScale;
+            vec3 innerN = normalize(nRaw + vec3(0.00001));
+
+            vec3 internalBounceLocal = reflect(refrDir, -innerN);
+            vec3 intReflection = sampleGlossyStudio(internalBounceLocal);
+
+            float opticalPath = tHit * 1.45;
+            vec3 absorption = exp(-vec3(2.8, 2.9, 2.5) * opticalPath);
+
+            return extReflection * (0.42 + 0.92 * fresnel) + intReflection * absorption * (1.0 - fresnel) * 0.88;
+          }
+
+          void main() {
+            float m = vMorph;
+
+            vec3 N = normalize(mix(normalize(vFacetNormal), normalize(vSmoothNormal), smoothstep(0.05, 0.95, m)));
+            vec3 V = normalize(vViewDir);
+            float NdotV = max(dot(N, V), 0.0);
+            float fresnel = pow(1.0 - NdotV, 4.0);
+
+            vec3 dN = fwidth(N);
+            float edgeMag = length(dN);
+
+            // Crystal shading (expensive ray tracing) is skipped once the
+            // shape has fully become the sphere — removes stray artifacts there
+            vec3 crystalColor = vec3(0.0);
+            if (m < 0.985) {
+              float iorR = 2.12;
+              float iorG = 2.17;
+              float iorB = 2.23;
+
+              vec3 colR = traceCrystalRay(vLocalPos, V, vLocalViewDir, vFacetNormal, vLocalFacetNormal, iorR);
+              vec3 colG = traceCrystalRay(vLocalPos, V, vLocalViewDir, vFacetNormal, vLocalFacetNormal, iorG);
+              vec3 colB = traceCrystalRay(vLocalPos, V, vLocalViewDir, vFacetNormal, vLocalFacetNormal, iorB);
+
+              crystalColor = vec3(colR.r, colG.g, colB.b);
+
+              // A restrained per-facet tint keeps the broad planes readable
+              // without turning the dark glass into a rainbow material.
+              float facetTone = sin(dot(vLocalPos, vec3(12.9898, 78.233, 37.719)) + 4.1) * 0.5 + 0.5;
+              vec3 facetTint = mix(vec3(0.78, 0.82, 0.88), vec3(0.92, 0.94, 0.98), facetTone);
+              crystalColor *= mix(vec3(1.0), facetTint, 0.12);
+              crystalColor *= 0.82;
+
+              vec3 keyLight = normalize(vec3(-0.55, 0.65, 0.52));
+              vec3 H = normalize(keyLight + V);
+              float broadGloss = pow(max(dot(N, H), 0.0), 44.0);
+              float crispGloss = pow(max(dot(N, H), 0.0), 210.0);
+              crystalColor += vec3(0.9, 0.95, 1.0) * broadGloss * 0.2 * (1.0 - m);
+              crystalColor += vec3(1.0) * crispGloss * 1.9 * (1.0 - m);
+
+              vec3 rimLight = normalize(vec3(0.65, -0.58, 0.48));
+              vec3 H2 = normalize(rimLight + V);
+              float broadRimGloss = pow(max(dot(N, H2), 0.0), 52.0);
+              float crispRimGloss = pow(max(dot(N, H2), 0.0), 170.0);
+              crystalColor += vec3(0.82, 0.9, 1.0) * broadRimGloss * 0.18 * (1.0 - m);
+              crystalColor += vec3(0.95, 0.98, 1.0) * crispRimGloss * 1.55 * (1.0 - m);
+
+              float crispEdge = smoothstep(0.06, 0.50, edgeMag) * (1.0 - m);
+              crystalColor += vec3(0.94, 0.97, 1.0) * crispEdge * (0.4 + 0.48 * fresnel);
+
+              float grazingEdge = pow(1.0 - NdotV, 1.8) * (1.0 - m);
+              crystalColor += vec3(0.84, 0.9, 0.98) * grazingEdge * 0.46;
+            }
+
+            float waveCrest = smoothstep(-0.35, 0.65, vHarmonic);
+            float acousticRing = pow(0.5 + 0.5 * sin(vHarmonic * 4.5 - uTime * 0.65), 2.5);
+            vec3 orbCoreGlow = mix(vec3(0.05, 0.06, 0.08), vec3(0.72, 0.79, 0.9), waveCrest * 0.18 + fresnel * 0.72);
+            vec3 orbHarmonicShimmer = mix(vec3(0.58, 0.61, 0.7), vec3(0.86, 0.91, 0.98), acousticRing) * acousticRing * 0.08;
+            vec3 orbRim = vec3(0.92, 0.96, 1.0) * pow(1.0 - NdotV, 2.4) * 1.02;
+            float orbKey = pow(max(dot(N, normalize(vec3(-0.48, 0.62, 0.62))), 0.0), 12.0);
+            vec3 orbStudioHighlight = vec3(0.62, 0.7, 0.82) * orbKey * 0.4;
+            vec3 symphonicOrbColor = orbCoreGlow + orbHarmonicShimmer + orbRim + orbStudioHighlight;
+
+            vec3 finalCol = mix(crystalColor, symphonicOrbColor, smoothstep(0.15, 0.85, m));
+
+            float transGlow = sin(clamp(m, 0.0, 1.0) * 3.14159265);
+            finalCol += vec3(0.80, 0.87, 1.0) * transGlow * (0.16 + 0.42 * fresnel);
+
+            finalCol = finalCol / (1.0 + finalCol * 0.18);
+            finalCol = pow(max(finalCol, vec3(0.0)), vec3(0.96));
+            finalCol *= uGlow;
+
+            float grain = (hashGrain(gl_FragCoord.xy) - 0.5) * 0.003;
+            finalCol = clamp(finalCol + grain, 0.0, 1.0);
+
+            float alpha = clamp(0.96 + fresnel * 0.04 + m * 0.04, 0.0, 1.0) * uOpacity;
+            gl_FragColor = vec4(finalCol, alpha);
+          }
+        `,
+      });
+
+      const crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
+      scene.add(crystalMesh);
+
+      // -----------------------------------------------------------------------
+      // FAINT ATMOSPHERIC DUST MOTES
+      // -----------------------------------------------------------------------
+      const dustCount = 180;
+      const dustGeo = new THREE.BufferGeometry();
+      const dustPos = new Float32Array(dustCount * 3);
+      for (let i = 0; i < dustCount; i++) {
+        const radius = 0.9 + Math.random() * 4.5;
+        const theta = Math.random() * Math.PI * 2;
+        dustPos[i * 3] = Math.cos(theta) * radius;
+        dustPos[i * 3 + 1] = (Math.random() - 0.5) * 7.5;
+        dustPos[i * 3 + 2] = (Math.random() - 0.5) * 4.0 - 0.5;
+      }
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+
+      const dustMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.018,
+        transparent: true,
+        opacity: 0.25,
+      });
+      const dustPoints = new THREE.Points(dustGeo, dustMat);
+      scene.add(dustPoints);
+
+      // -----------------------------------------------------------------------
+      // FOOTER PARTICLE WAVE HORIZON
+      // -----------------------------------------------------------------------
+      const cols = 84;
+      const rows = 36;
+      const waveGeo = new THREE.BufferGeometry();
+      const wavePositions = new Float32Array(cols * rows * 3);
+      let idx = 0;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          wavePositions[idx++] = (ix / (cols - 1) - 0.5) * 15.0;
+          wavePositions[idx++] = 0;
+          wavePositions[idx++] = (iz / (rows - 1) - 0.5) * 6.5;
+        }
+      }
+      waveGeo.setAttribute('position', new THREE.BufferAttribute(wavePositions, 3));
+
+      const waveUniforms = {
+        uTime: { value: 0 },
+        uOpacity: { value: 0.0 },
+      };
+
+      const waveMat = new THREE.ShaderMaterial({
+        uniforms: waveUniforms,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `
+          uniform float uTime;
+          varying float vY;
+          varying float vDist;
+          void main() {
+            vec3 p = position;
+            p.y = sin(p.x * 0.55 + uTime * 0.8) * cos(p.z * 0.6 + uTime * 0.55) * 0.36;
+            vY = p.y;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            vDist = -mv.z;
+            gl_PointSize = clamp(12.0 / vDist, 1.0, 2.6);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          uniform float uOpacity;
+          varying float vY;
+          varying float vDist;
+          void main() {
+            if (uOpacity <= 0.001) discard;
+            vec2 c = 2.0 * gl_PointCoord - 1.0;
+            if (dot(c, c) > 1.0) discard;
+            float fade = smoothstep(12.0, 3.0, vDist);
+            gl_FragColor = vec4(vec3(1.0), uOpacity * fade * (0.35 + 0.65 * smoothstep(-0.35, 0.35, vY)));
+          }
+        `,
+      });
+
+      const waveMesh = new THREE.Points(waveGeo, waveMat);
+      waveMesh.position.set(0, -1.65, 0.4);
+      waveMesh.rotation.x = 0.24;
+      scene.add(waveMesh);
+
+      // -----------------------------------------------------------------------
+      // SCROLL & MOUSE DAMPING (Более плавный интерполятор скролла)
+      // -----------------------------------------------------------------------
+      let targetScroll = 0;
+      let currentScroll = 0;
+      let mouseX = 0;
+      let mouseY = 0;
+      let smoothMouseX = 0;
+      let smoothMouseY = 0;
+
+      function onScroll() {
+        const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        targetScroll = Math.min(1, Math.max(0, window.scrollY / maxS));
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      const anchors = { wbFlashStart: 0.05, wbFlashMid: 0.14, wbFlashEnd: 0.20, focusOut: 0.80, focusInStart: 1, focusInEnd: 1.03, focusOutStart: 1.06, focusOutEnd: 1.09 };
+
+      function computeAnchors() {
+        const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const vh = window.innerHeight;
+        const wb = document.getElementById('workbench');
+        const focus = document.getElementById('focus');
+        const footer = document.querySelector('footer');
+        if (!wb || !footer) return;
+        const frac = (el, vhMul) => Math.min(1, Math.max(0, (el.offsetTop - vh * vhMul) / maxS));
+
+        // Вспышка ровно на карточках установки (Desktop / Terminal / Mobile):
+        // кристалл набирает яркость, пока секция входит снизу, и полностью
+        // растворяется к моменту, когда карточки встают в кадр.
+        anchors.wbFlashStart = frac(wb, 0.86);
+        anchors.wbFlashMid = frac(wb, 0.62);
+        anchors.wbFlashEnd = frac(wb, 0.40);
+        if (anchors.wbFlashMid < anchors.wbFlashStart + 0.03) {
+          anchors.wbFlashMid = anchors.wbFlashStart + 0.03;
+        }
+        if (anchors.wbFlashEnd < anchors.wbFlashMid + 0.03) {
+          anchors.wbFlashEnd = anchors.wbFlashMid + 0.03;
+        }
+        anchors.focusOut = frac(footer, 0.5);
+
+        // Кристалл снова проявляется в секции «Local by default» и уходит,
+        // когда блок уже прокручен мимо.
+        if (focus) {
+          const bottomFrac = (el, vhMul) => Math.min(1, Math.max(0, (el.offsetTop + el.offsetHeight - vh * vhMul) / maxS));
+          anchors.focusInStart = frac(focus, 0.62);
+          anchors.focusInEnd = frac(focus, 0.24);
+          anchors.focusOutStart = bottomFrac(focus, 0.58);
+          anchors.focusOutEnd = bottomFrac(focus, 0.28);
+          if (anchors.focusInEnd < anchors.focusInStart + 0.03) {
+            anchors.focusInEnd = anchors.focusInStart + 0.03;
+          }
+          if (anchors.focusOutStart < anchors.focusInEnd + 0.03) {
+            anchors.focusOutStart = anchors.focusInEnd + 0.03;
+          }
+          if (anchors.focusOutEnd < anchors.focusOutStart + 0.03) {
+            anchors.focusOutEnd = anchors.focusOutStart + 0.03;
+          }
+        }
+      }
+
+      computeAnchors();
+
+      // Масштаб кристалла в «Local by default» подбирается под центральную
+      // колонку, чтобы сфера целиком помещалась между двумя блоками текста.
+      let focusCrystalScale = 0.42;
+      function computeFocusScale() {
+        const stage = document.querySelector('.focus-stage');
+        if (!stage) return;
+        const stageRect = stage.getBoundingClientRect();
+        const cs = getComputedStyle(stage);
+        const cols = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+        const gapPx = parseFloat(cs.columnGap) || 0;
+        const vh = Math.max(1, window.innerHeight);
+        const isWide = window.matchMedia('(min-width: 768px)').matches;
+        const colWidth = (stageRect.width - gapPx * (cols - 1)) / cols;
+        const slotHeight = vh * (isWide ? 0.58 : 0.34);
+        const projectedHeightPerScale = 0.94 * vh;
+        const target = Math.min(colWidth * 1.02, slotHeight, vh * 0.66);
+        focusCrystalScale = Math.min(0.85, Math.max(0.22, target / projectedHeightPerScale));
+      }
+      computeFocusScale();
+
+      setTimeout(() => {
+        computeAnchors();
+        computeFocusScale();
+      }, 400);
+
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+      }, { passive: true });
+      const resetMouse = () => { mouseX = 0; mouseY = 0; };
+      document.addEventListener('mouseleave', resetMouse);
+      window.addEventListener('blur', resetMouse);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        computeAnchors();
+        computeFocusScale();
+      });
+
+      function smoothstep(e0, e1, x) {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      const clock = new THREE.Clock();
+      let previousTime = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        const dt = Math.min(Math.max(t - previousTime, 0), 0.05);
+        previousTime = t;
+
+        // Frame-rate independent damping keeps scroll and pointer motion smooth
+        // on both high-refresh displays and slower devices.
+        const scrollEase = 1 - Math.exp(-dt * 5.5);
+        const pointerEase = 1 - Math.exp(-dt * 3.2);
+        currentScroll += (targetScroll - currentScroll) * scrollEase;
+        smoothMouseX += (mouseX - smoothMouseX) * pointerEase;
+        smoothMouseY += (mouseY - smoothMouseY) * pointerEase;
+
+        const wbFlashIn = smoothstep(anchors.wbFlashStart, anchors.wbFlashMid, currentScroll);
+        const wbFlashOut = smoothstep(anchors.wbFlashMid, anchors.wbFlashEnd, currentScroll);
+        const flashEnergy = wbFlashIn * (1.0 - wbFlashOut);
+        const footerPhase = smoothstep(anchors.focusOut, anchors.focusOut + 0.08, currentScroll);
+
+        // Второе появление кристалла — уже как «сфера» между двумя колонками
+        // текста в секции «Local by default».
+        const focusIn = smoothstep(anchors.focusInStart, anchors.focusInEnd, currentScroll);
+        const focusOut = smoothstep(anchors.focusOutStart, anchors.focusOutEnd, currentScroll);
+        const focusPhase = focusIn * (1.0 - focusOut);
+
+        // Кристалл вспыхивает на карточках установки и растворяется. В покое он
+        // стоит неподвижно, а поворачивается только от скролла.
+        const heroVisibility = 1.0 - wbFlashOut;
+        const crystalVisibility = Math.max(heroVisibility, focusPhase) * (1.0 - footerPhase);
+
+        crystalUniforms.uTime.value = prefersReducedMotion ? 0 : t;
+        crystalUniforms.uMorph.value = smoothstep(0.3, 0.85, focusPhase);
+        crystalUniforms.uScale.value = (1.05 * (1.0 - focusPhase) + focusCrystalScale * focusPhase) * (1.0 - footerPhase * 0.5);
+        crystalUniforms.uOpacity.value = crystalVisibility;
+        crystalUniforms.uGlow.value = 1.0 + 1.2 * flashEnergy + 0.45 * focusPhase;
+        crystalMesh.visible = crystalVisibility > 0.005;
+
+        crystalMesh.position.y = footerPhase * 1.6;
+
+        // Вращение привязано к прокрутке: без скролла кристалл смотрит в камеру,
+        // при скролле поворачивается и уходит вместе со вспышкой.
+        // На первом экране он лишь слегка наклоняется в сторону курсора;
+        // при прокрутке и в секции «Local by default» этот эффект затухает.
+        const pointerFollow = prefersReducedMotion ? 0 :
+          (1.0 - smoothstep(anchors.wbFlashStart, anchors.wbFlashMid, currentScroll)) * (1.0 - focusPhase);
+        const pointerYaw = smoothMouseX * 0.10 * pointerFollow;
+        const pointerPitch = smoothMouseY * 0.06 * pointerFollow;
+        crystalMesh.rotation.y = currentScroll * 25.0 + pointerYaw;
+        crystalMesh.rotation.x = pointerPitch;
+        crystalMesh.rotation.z = -smoothMouseX * 0.015 * pointerFollow;
+
+        // Dust motes
+        dustPoints.rotation.y = prefersReducedMotion ? 0 : t * 0.018 + smoothMouseX * 0.06;
+        dustMat.opacity = 0.25 * crystalVisibility;
+
+        // Footer wave
+        waveUniforms.uTime.value = prefersReducedMotion ? 0 : t;
+        waveUniforms.uOpacity.value = footerPhase * 0.55;
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    function dismissPreloader() {
+      const preloader = document.getElementById('preloader');
+      if (preloader && !preloader.dataset.dismissed) {
+        preloader.dataset.dismissed = 'true';
+        preloader.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => preloader.remove(), 700);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initScrollReveal();
+      initMarkerText();
+      initStreamingGhostDemo();
+      initAiLoadingDemo();
+      setTimeout(dismissPreloader, 850);
+    });
+
+    window.onload = function () {
+      initCrystalScene();
+      setTimeout(dismissPreloader, 750);
+      initMobileSphere();
+    };
+
+    // -----------------------------------------------------------------
+    // Thinking Sphere for Desktop card (adapted from DesignBookmark)
+    // -----------------------------------------------------------------
+    function initMobileSphere() {
+      const cv = document.getElementById('desktop-sphere');
+      if (!cv) return;
+
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const Sp = (x, k, c) => ({ x, v: 0, t: x, k, c });
+      const st = (s, dt) => { s.v += (-s.k * (s.x - s.t) - s.c * s.v) * dt; s.x += s.v * dt; };
+
+      const gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true });
+      if (!gl) return;
+
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec4 a; in float b; uniform vec2 uRes; out float vA; out float vS;
+void main(){ vec2 c = a.xy/uRes*2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); gl_PointSize = a.z; vA = a.w; vS = max(b, 1.8/a.z); }`));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in float vA; in float vS; uniform vec3 uCol; out vec4 o;
+void main(){ float r = length(gl_PointCoord - .5)*2.; float e = (1. - smoothstep(1. - vS, 1., r))*vA; o = vec4(uCol*e, e); }`));
+      gl.linkProgram(prog);
+      const uRes = gl.getUniformLocation(prog, 'uRes'), uCol = gl.getUniformLocation(prog, 'uCol');
+
+      const N = 1400, STRIDE = 5, buf = new Float32Array(N * STRIDE);
+      const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const la = gl.getAttribLocation(prog, 'a'), lb = gl.getAttribLocation(prog, 'b');
+      gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 4, gl.FLOAT, false, STRIDE * 4, 0);
+      gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 1, gl.FLOAT, false, STRIDE * 4, 16);
+      gl.bindVertexArray(null);
+
+      const bx = new Float32Array(N), by = new Float32Array(N), bz = new Float32Array(N);
+      const s = new Float32Array(N), v = new Float32Array(N), dl = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
+      const jx = new Float32Array(N), jy = new Float32Array(N), sw = new Float32Array(N);
+      const GA = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < N; i++) {
+        const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = GA * i;
+        bx[i] = Math.cos(th) * r; by[i] = y; bz[i] = Math.sin(th) * r;
+        jx[i] = (Math.random() - .5) * 70; jy[i] = 40 + Math.random() * 60; sw[i] = .7 + Math.random() * .6;
+      }
+
+      let W = 0, H = 0, dpr = 1, minx = 0, maxx = 1;
+      function targets() {
+        if (!W) return;
+        const o = document.createElement('canvas'); o.width = Math.ceil(W); o.height = Math.ceil(H);
+        const x = o.getContext('2d');
+        const fs = Math.round(clamp(W * .18, 36, 56));
+        x.fillStyle = 'white'; x.font = `500 ${fs}px ui-sans-serif, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        if ('letterSpacing' in x) x.letterSpacing = `${-fs * .03}px`;
+        x.fillText('Ready.', W / 2, H / 2 + 2);
+        const img = x.getImageData(0, 0, o.width, o.height).data; let list = [];
+        for (let g = 1.2; g < 4; g += .08) {
+          list = [];
+          for (let y = 0; y < o.height; y += g) for (let xx = 0; xx < o.width; xx += g) {
+            const k = ((y | 0) * o.width + (xx | 0)) * 4 + 3; if (img[k] > 140) list.push(xx, y);
+          }
+          if (list.length / 2 <= N) break;
+        }
+        const M = list.length / 2; if (!M) return;
+        const idx = Array.from({ length: M }, (_, i) => i);
+        for (let i = M - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [idx[i], idx[j]] = [idx[j], idx[i]]; }
+        minx = 1e9; maxx = -1e9;
+        for (let i = 0; i < N; i++) { const k = idx[i % M]; tx[i] = list[k * 2]; ty[i] = list[k * 2 + 1]; minx = Math.min(minx, tx[i]); maxx = Math.max(maxx, tx[i]); }
+      }
+      function resize() {
+        const r = cv.getBoundingClientRect(); if (!r.width) return;
+        W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1);
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); targets();
+      }
+      new ResizeObserver(resize).observe(cv); resize();
+
+      let t = 0, mode = 0, modeAt = -10, yaw = 0, yawV = .38, drag = null, hoverOn = false, mx = 0, my = 0, userAt = -100;
+      const pitch = Sp(.32, 90, 14), hx = Sp(0, 120, 16), hy = Sp(0, 120, 16), hov = Sp(0, 200, 26);
+      function setMode(m) {
+        mode = m; modeAt = t; const span = Math.max(1, maxx - minx);
+        for (let i = 0; i < N; i++) dl[i] = m ? t + .12 + (tx[i] - minx) / span * .85 + Math.random() * .16 : t + Math.random() * .42;
+      }
+      const touch = () => { userAt = t; };
+      const local = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
+      cv.addEventListener('pointerdown', e => { touch(); cv.setPointerCapture(e.pointerId); const [x, y] = local(e); drag = { x0: x, y0: y, x, y, t, moved: false, vx: 0 }; });
+      cv.addEventListener('pointermove', e => {
+        const [x, y] = local(e); mx = x; my = y;
+        if (e.pointerType === 'mouse') hoverOn = true;
+        if (!drag) return;
+        const dx = x - drag.x, dy = y - drag.y, dt = Math.max(1 / 240, t - drag.t);
+        if (Math.hypot(x - drag.x0, y - drag.y0) > 6) drag.moved = true;
+        if (drag.moved) { yaw += dx * .011; drag.vx = lerp(drag.vx, dx * .011 / dt, .5); yawV = drag.vx; pitch.t = clamp(pitch.t + dy * .006, -.6, 1.1); }
+        drag.x = x; drag.y = y; drag.t = t;
+      });
+      const end = () => { if (!drag) return; if (!drag.moved) setMode(mode ? 0 : 1); else pitch.t = clamp(pitch.t, -.2, .8); drag = null; touch(); };
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+      cv.addEventListener('pointerleave', () => { hoverOn = false; });
+
+      let wasAuto = false, aStart = 0, last = performance.now();
+      const lightLen = Math.hypot(-0.42, 0.62, 0.66);
+      const lightX = -0.42 / lightLen, lightY = 0.62 / lightLen, lightZ = 0.66 / lightLen;
+      const halfLen = Math.hypot(lightX, lightY, lightZ + 1);
+      const halfX = lightX / halfLen, halfY = lightY / halfLen, halfZ = (lightZ + 1) / halfLen;
+      function frame(now) {
+        requestAnimationFrame(frame);
+        const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
+
+        const auto = !reduce && t - userAt > 8;
+        if (auto) {
+          if (!wasAuto) { aStart = t; if (mode) setMode(0); }
+          const p = (t - aStart) % 7.6;
+          if (p > 3.2 && p < 5.6 && !mode) setMode(1);
+          if ((p < 3.2 || p >= 5.6) && mode && t - modeAt > 1) setMode(0);
+        }
+        wasAuto = auto;
+
+        if (!W) return;
+        const base = reduce ? .06 : .38;
+        if (!drag) { yawV += (base - yawV) * (1 - Math.exp(-dt * 1.4)); pitch.t += (.32 - pitch.t) * (1 - Math.exp(-dt * .8)); }
+        yaw += yawV * dt;
+        const cx = W / 2, cy = H / 2, R = Math.min(92, W * .28, H * .28);
+        hov.t = hoverOn && !drag ? 1 : 0; st(hov, dt);
+        hx.t = hoverOn ? clamp((mx - cx) / W, -.5, .5) : 0; hy.t = hoverOn ? clamp((my - cy) / H, -.5, .5) : 0;
+        st(hx, dt); st(hy, dt); st(pitch, dt);
+        const ry = yaw + hx.x * .5, rx = pitch.x + hy.x * .4;
+        const cyw = Math.cos(ry), syw = Math.sin(ry), cxp = Math.cos(rx), sxp = Math.sin(rx);
+        const tt = reduce ? 0 : t, gb = reduce ? 0 : .025 * Math.sin(t * 1.7);
+        const F = 520, zf = R * .75, k = 72, c = 11;
+        for (let i = 0; i < N; i++) {
+          const px = bx[i], py = by[i], pz = bz[i];
+          const nz = .1 * Math.sin(px * 2.3 + tt * .9) * Math.sin(py * 2.9 - tt * .7 + 1.3) * Math.sin(pz * 2.1 + tt * 1.1 + .5)
+                   + .018 * Math.sin(px * 5.1 - tt * 1.3 + py * 3.7);
+          const r = R * (1 + nz + gb);
+          let x = (px * cyw - pz * syw) * r, z = (px * syw + pz * cyw) * r, y = py * r;
+          const y2 = y * cxp - z * sxp; z = y * sxp + z * cxp; y = y2;
+          const sc = F / (F - z); let sx = cx + x * sc, sy = cy + y * sc;
+          const front = clamp((z / R + 1) / 2, 0, 1);
+          const nx = px * cyw - pz * syw;
+          const nz0 = px * syw + pz * cyw;
+          const ny = py * cxp - nz0 * sxp;
+          const normalZ = py * sxp + nz0 * cxp;
+          const diffuse = Math.max(0, nx * lightX + ny * lightY + normalZ * lightZ);
+          const specular = Math.pow(Math.max(0, nx * halfX + ny * halfY + normalZ * halfZ), 28);
+          if (hov.x > .01) { const dx = sx - mx, dy = sy - my, d = Math.hypot(dx, dy) + .001; if (d < 64) { const f = (1 - d / 64) ** 2 * 18 * hov.x * (.3 + .7 * front) * (1 - s[i]); sx += dx / d * f; sy += dy / d * f; } }
+          const blur = clamp(Math.abs(z - zf) / (R * 1.5), 0, 1);
+          let size = (1.3 + .72 * front) * sc + blur * blur * 6.5 + specular * 1.2;
+          let al = ((.12 + .72 * front) * (.36 + .64 * diffuse) + specular * .34) * (1 - blur * .45) / (1 + blur * blur * 2.2);
+          let soft = blur;
+          const tg = t >= dl[i] ? mode : 1 - mode;
+          if (s[i] !== tg || v[i] !== 0) {
+            const h = dt / 2;
+            for (let n = 0; n < 2; n++) { v[i] += (-k * (s[i] - tg) - c * v[i]) * h; s[i] += v[i] * h; }
+            if (Math.abs(s[i] - tg) < 1e-4 && Math.abs(v[i]) < 1e-3) { s[i] = tg; v[i] = 0; }
+          }
+          let X = sx, Y = sy; const u = clamp(s[i], 0, 1);
+          if (s[i] > 0) {
+            const ox = sx - cx, oy = sy - cy, ol = Math.hypot(ox, oy) + .001;
+            const p1x = sx - oy / ol * 80 * sw[i], p1y = sy + ox / ol * 80 * sw[i] - 20;
+            const p2x = tx[i] + jx[i], p2y = ty[i] - jy[i];
+            const e = 1 - u, b0 = e * e * e, b1 = 3 * e * e * u, b2 = 3 * e * u * u, b3 = u * u * u;
+            X = b0 * sx + b1 * p1x + b2 * p2x + b3 * tx[i]; Y = b0 * sy + b1 * p1y + b2 * p2y + b3 * ty[i];
+            if (s[i] > 1) { const o = (s[i] - 1) * 1.2; X += (tx[i] - p2x) * o; Y += (ty[i] - p2y) * o; }
+            const fly = Math.sin(u * Math.PI);
+            size = lerp(size, 2.1, u) + fly * .6; al = lerp(al, 1, u); soft = lerp(soft, 0, Math.min(1, u * 1.6));
+          }
+          const q = i * STRIDE; buf[q] = X * dpr; buf[q + 1] = Y * dpr; buf[q + 2] = size * dpr; buf[q + 3] = clamp(al, 0, 1); buf[q + 4] = soft * .85;
+        }
+        gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
+        gl.uniform2f(uRes, cv.width, cv.height); gl.uniform3f(uCol, 0.95, 0.95, 0.96);
+        gl.drawArrays(gl.POINTS, 0, N);
+      }
+      requestAnimationFrame(frame);
+    }
+  </script>
+  <script>
+    (() => {
+      const stage = document.querySelector('[data-lens-paragraph]');
+      if (!stage) return;
+
+      const para = stage.querySelector('.lens-paragraph-copy');
+      const text = 'Your project lives across files, functions, and tests. Novaus follows those connections and brings the relevant lines into focus, while the rest of the code stays in view.';
+      const words = text.split(' ').map((value) => {
+        const el = document.createElement('span');
+        el.className = 'lens-paragraph-word';
+        el.textContent = value;
+        para.appendChild(el);
+        return { el, value, width: 0, line: 0, x: 0, y: 0, scale: 1 };
+      });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const lensX = { x: 0, v: 0, target: 0, k: 46, c: 13.6 };
+      const lensY = { x: 0, v: 0, target: 0, k: 40, c: 12.6 };
+      const strength = { x: 0, v: 0, target: 0, k: 36, c: 12 };
+      const measure = document.createElement('canvas').getContext('2d');
+      const magnification = .9;
+      const radiusX = 105;
+      const radiusY = 38;
+      let width = 0;
+      let height = 0;
+      let fontSize = 16;
+      let lineHeight = 24;
+      let spaceWidth = 4;
+      let lines = [];
+      let ready = false;
+      let clock = 0;
+      let userUntil = 0;
+      let focusIndex = -1;
+      let path = 0;
+
+      function layout() {
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width) return;
+        width = rect.width;
+        height = rect.height;
+        const style = getComputedStyle(words[0].el);
+        fontSize = parseFloat(style.fontSize) || 16;
+        lineHeight = fontSize * 1.55;
+        measure.font = `400 ${fontSize}px ${style.fontFamily}`;
+        spaceWidth = measure.measureText(' ').width;
+        words.forEach((word) => {
+          word.width = measure.measureText(word.value).width - fontSize * .005 * word.value.length;
+        });
+
+        const maxWidth = Math.min(width * .78, 620);
+        lines = [];
+        let current = [];
+        let currentWidth = 0;
+        words.forEach((word) => {
+          const nextWidth = (current.length ? spaceWidth : 0) + word.width;
+          if (current.length && currentWidth + nextWidth > maxWidth) {
+            lines.push({ words: current, width: currentWidth });
+            current = [];
+            currentWidth = 0;
+          }
+          currentWidth += (current.length ? spaceWidth : 0) + word.width;
+          current.push(word);
+        });
+        if (current.length) lines.push({ words: current, width: currentWidth });
+
+        const top = height / 2 - (lines.length * lineHeight) / 2 + lineHeight / 2;
+        const left = (width - maxWidth) / 2;
+        lines.forEach((line, lineIndex) => {
+          line.y = top + lineIndex * lineHeight;
+          let x = left;
+          line.words.forEach((word) => {
+            word.line = lineIndex;
+            word.x = x;
+            word.y = line.y;
+            x += word.width + spaceWidth;
+          });
+          line.x0 = left;
+          line.x1 = x - spaceWidth;
+        });
+        if (!ready) {
+          lensX.x = lensX.target = (width - maxWidth) / 2;
+          lensY.x = lensY.target = top;
+        }
+        ready = true;
+      }
+
+      new ResizeObserver(layout).observe(stage);
+      layout();
+      if (document.fonts) document.fonts.ready.then(layout);
+
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const advance = (spring, dt) => {
+        if (reduceMotion) {
+          spring.x = spring.target;
+          spring.v = 0;
+          return;
+        }
+        const acceleration = -spring.k * (spring.x - spring.target) - spring.c * spring.v;
+        spring.v += acceleration * dt;
+        spring.x += spring.v * dt;
+      };
+      const point = (event) => {
+        const rect = stage.getBoundingClientRect();
+        return [event.clientX - rect.left, event.clientY - rect.top];
+      };
+      const aim = (x, y) => {
+        lensX.target = x;
+        lensY.target = y;
+        strength.target = 1;
+      };
+
+      stage.addEventListener('pointermove', (event) => {
+        userUntil = clock + 4;
+        aim(...point(event));
+      });
+      stage.addEventListener('pointerdown', (event) => {
+        userUntil = clock + 4;
+        aim(...point(event));
+      });
+      stage.addEventListener('pointerleave', () => {
+        userUntil = clock + 1.2;
+        strength.target = 0;
+      });
+      stage.addEventListener('keydown', (event) => {
+        if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        userUntil = clock + 6;
+        if (focusIndex < 0) focusIndex = 0;
+        else if (event.key === 'ArrowRight') focusIndex = Math.min(words.length - 1, focusIndex + 1);
+        else if (event.key === 'ArrowLeft') focusIndex = Math.max(0, focusIndex - 1);
+        else {
+          const currentWord = words[focusIndex];
+          const lineIndex = clamp(currentWord.line + (event.key === 'ArrowDown' ? 1 : -1), 0, lines.length - 1);
+          const center = currentWord.x + currentWord.width / 2;
+          const closest = lines[lineIndex].words.reduce((best, word) =>
+            Math.abs(word.x + word.width / 2 - center) < Math.abs(best.x + best.width / 2 - center) ? word : best,
+          lines[lineIndex].words[0]);
+          focusIndex = words.indexOf(closest);
+        }
+        const word = words[focusIndex];
+        aim(word.x + word.width / 2, word.y);
+      });
+      stage.addEventListener('blur', () => { focusIndex = -1; });
+
+      function idleAim(dt) {
+        if (!lines.length || reduceMotion) return;
+        path += dt * .18;
+        const lineIndex = Math.floor(path) % lines.length;
+        const progress = path % 1;
+        const line = lines[lineIndex];
+        if (progress < .82) {
+          const t = progress / .82;
+          const eased = t * t * (3 - 2 * t);
+          lensX.target = line.x0 + (line.x1 - line.x0) * eased;
+          lensY.target = line.y;
+          strength.target = 1;
+        } else {
+          const nextLine = lines[(lineIndex + 1) % lines.length];
+          lensX.target = nextLine.x0;
+          lensY.target = nextLine.y;
+          strength.target = .25;
+        }
+      }
+
+      let previousTime = performance.now();
+      function frame(now) {
+        const dt = Math.min((now - previousTime) / 1000, 1 / 30);
+        previousTime = now;
+        clock += dt;
+        if (ready && clock >= userUntil) idleAim(dt);
+        for (let i = 0; i < 4; i++) {
+          advance(lensX, dt / 4);
+          advance(lensY, dt / 4);
+          advance(strength, dt / 4);
+        }
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      function render() {
+        if (!ready) return;
+        const xLens = lensX.x;
+        const yLens = lensY.x;
+        const amount = clamp(strength.x, 0, 1.2);
+        words.forEach((word) => {
+          const dx = (word.x + word.width / 2 - xLens) / (radiusX + word.width * .35);
+          const dy = (word.y - yLens) / radiusY;
+          word.scale = 1 + magnification * amount * Math.exp(-(dx * dx + dy * dy));
+        });
+
+        const lineGrowth = lines.map((line) => Math.max(...line.words.map((word) => word.scale)));
+        const lineY = [];
+        let totalHeight = 0;
+        lines.forEach((line, index) => {
+          const currentHeight = lineHeight * (1 + (lineGrowth[index] - 1) * .8);
+          lineY.push(totalHeight + currentHeight / 2);
+          totalHeight += currentHeight;
+        });
+        const restCenter = (lines[0].y + lines[lines.length - 1].y) / 2;
+        const shiftY = restCenter - totalHeight / 2;
+
+        lines.forEach((line, lineIndex) => {
+          const scales = line.words.map((word) => word.scale);
+          const offsets = [];
+          const gaps = [];
+          let lineWidth = 0;
+          line.words.forEach((word, index) => {
+            offsets.push(lineWidth);
+            lineWidth += word.width * scales[index];
+            if (index < line.words.length - 1) {
+              const gap = spaceWidth * (scales[index] + scales[index + 1]) / 2;
+              gaps.push(gap);
+              lineWidth += gap;
+            }
+          });
+          const restingX = clamp(xLens, line.x0, line.x1);
+          let mappedX = 0;
+          for (let index = 0; index < line.words.length; index++) {
+            const word = line.words[index];
+            if (restingX <= word.x + word.width) {
+              mappedX = offsets[index] + Math.max(0, restingX - word.x) * scales[index];
+              break;
+            }
+            mappedX = offsets[index] + word.width * scales[index] + (restingX - (word.x + word.width)) / spaceWidth * (gaps[index] || spaceWidth);
+          }
+          const rawOffset = restingX - mappedX;
+          const minOffset = 16 - rawOffset;
+          const maxOffset = width - 16 - lineWidth - rawOffset;
+          const targetOffset = lineWidth > width - 32 ? (width - lineWidth) / 2 : rawOffset + clamp(0, minOffset, maxOffset);
+          line.offsetX = line.offsetX == null ? targetOffset : line.offsetX + (targetOffset - line.offsetX) * .12;
+          const y = lineY[lineIndex] + shiftY;
+          line.words.forEach((word, index) => {
+            const scale = scales[index];
+            const lift = (scale - 1) / magnification;
+            word.el.style.transform = `translate(${(line.offsetX + offsets[index]).toFixed(2)}px,${(y - fontSize / 2).toFixed(2)}px) scale(${scale.toFixed(4)})`;
+            word.el.style.opacity = (.42 + .58 * Math.min(1, lift * 1.6)).toFixed(3);
+          });
+        });
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+  <script>
+    (() => {
+      const button = document.getElementById('hero-word-roll');
+      const slot = document.getElementById('hero-roll-slot');
+      if (!button || !slot) return;
+
+      const values = ['developers', 'teams', 'maintainers', 'makers'];
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const liveWords = [];
+      const width = { x: 0, v: 0, target: 0, k: 320, c: 30 };
+      let wordIndex = 0;
+      let timer = null;
+      let previousTime = performance.now();
+
+      function createWord(value, initial = false) {
+        const element = document.createElement('span');
+        element.className = 'hero-roll-word';
+        const chars = [...value].map((char) => {
+          const letter = document.createElement('span');
+          letter.className = 'hero-roll-char';
+          letter.textContent = char;
+          element.appendChild(letter);
+          return { el: letter, x: initial || reducedMotion ? 0 : 1, v: 0, target: initial || reducedMotion ? 0 : 1, k: 420, c: 26 };
+        });
+        slot.appendChild(element);
+        const word = { el: element, chars, exiting: false };
+        liveWords.push(word);
+        if (!initial && !reducedMotion) {
+          chars.forEach((char, index) => window.setTimeout(() => { char.target = 0; }, 60 + index * 28));
+        }
+        width.target = element.offsetWidth;
+        if (initial || reducedMotion) width.x = width.target;
+        return word;
+      }
+
+      function show(value, initial = false) {
+        liveWords.slice().forEach((word) => {
+          if (word.exiting) return;
+          word.exiting = true;
+          if (reducedMotion) {
+            word.el.remove();
+            liveWords.splice(liveWords.indexOf(word), 1);
+            return;
+          }
+          word.chars.forEach((char, index) => window.setTimeout(() => { char.target = -1; }, index * 22));
+          window.setTimeout(() => {
+            word.el.remove();
+            const index = liveWords.indexOf(word);
+            if (index >= 0) liveWords.splice(index, 1);
+          }, 900);
+        });
+        createWord(value, initial);
+        button.setAttribute('aria-label', `Built for ${value}`);
+        render();
+      }
+
+      function schedule() {
+        if (timer) window.clearTimeout(timer);
+        if (!reducedMotion) timer = window.setTimeout(next, 2800);
+      }
+
+      function next() {
+        wordIndex = (wordIndex + 1) % values.length;
+        show(values[wordIndex]);
+        schedule();
+      }
+
+      button.addEventListener('click', next);
+      show(values[wordIndex], true);
+      if (document.fonts) document.fonts.ready.then(() => {
+        const current = liveWords[liveWords.length - 1];
+        if (!current) return;
+        width.target = current.el.offsetWidth;
+        if (reducedMotion) {
+          width.x = width.target;
+          render();
+        }
+      });
+      schedule();
+
+      function advance(spring, dt) {
+        if (reducedMotion) {
+          spring.x = spring.target;
+          spring.v = 0;
+          return;
+        }
+        const acceleration = -spring.k * (spring.x - spring.target) - spring.c * spring.v;
+        spring.v += acceleration * dt;
+        spring.x += spring.v * dt;
+      }
+
+      function render() {
+        slot.style.width = `${Math.max(0, width.x)}px`;
+        liveWords.forEach((word) => word.chars.forEach((char) => {
+          char.el.style.transform = `translateY(${char.x * 105}%)`;
+          char.el.style.opacity = String(clampOpacity(1 - Math.abs(char.x) * .9));
+        }));
+      }
+
+      function clampOpacity(value) { return Math.max(0, Math.min(1, value)); }
+
+      function frame(now) {
+        const dt = Math.min((now - previousTime) / 1000, 1 / 30);
+        previousTime = now;
+        for (let i = 0; i < 4; i++) {
+          advance(width, dt / 4);
+          liveWords.forEach((word) => word.chars.forEach((char) => advance(char, dt / 4)));
+        }
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      if (!reducedMotion) requestAnimationFrame(frame);
+    })();
+  </script>
+  <script>
+    (() => {
+      const button = document.getElementById('focus-goo-button');
+      const slot = document.getElementById('focus-goo-slot');
+      const outgoing = document.getElementById('focus-goo-out');
+      const incoming = document.getElementById('focus-goo-in');
+      if (!button || !slot || !outgoing || !incoming) return;
+
+      const words = ['code', 'tests', 'changes', 'review'];
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const meltDuration = 1.05;
+      const holdDuration = 1.6;
+      let current = 0;
+      let next = 0;
+      let progress = 0;
+      let holding = holdDuration;
+      let melting = false;
+      let previousTime = performance.now();
+
+      function startNext() {
+        if (melting) return;
+        next = (current + 1) % words.length;
+        if (reducedMotion) {
+          current = next;
+          outgoing.textContent = words[current];
+          button.setAttribute('aria-label', `From idea to ${words[current]}`);
+          return;
+        }
+        progress = 0;
+        melting = true;
+        outgoing.textContent = words[current];
+        incoming.textContent = words[next];
+        slot.classList.add('is-melting');
+      }
+
+      function setLook(element, amount) {
+        if (amount >= 1) {
+          element.style.filter = 'none';
+          element.style.opacity = '1';
+          return;
+        }
+        const blur = Math.min(8 / Math.max(amount, .001) - 8, 100);
+        element.style.filter = `blur(${Math.max(0, blur).toFixed(2)}px)`;
+        element.style.opacity = Math.pow(amount, .4).toFixed(3);
+      }
+
+      function render() {
+        if (melting) {
+          const t = Math.max(0, Math.min(1, progress));
+          const eased = t * t * (3 - 2 * t);
+          setLook(outgoing, 1 - eased);
+          setLook(incoming, eased);
+        } else {
+          setLook(outgoing, 1);
+          incoming.style.opacity = '0';
+        }
+      }
+
+      button.addEventListener('click', startNext);
+      render();
+
+      function frame(now) {
+        const dt = Math.min((now - previousTime) / 1000, 1 / 30);
+        previousTime = now;
+        if (melting) {
+          progress += dt / meltDuration;
+          if (progress >= 1) {
+            current = next;
+            melting = false;
+            holding = holdDuration;
+            outgoing.textContent = words[current];
+            incoming.textContent = '';
+            slot.classList.remove('is-melting');
+            button.setAttribute('aria-label', `From idea to ${words[current]}`);
+          }
+        } else if (!reducedMotion && (holding -= dt) <= 0) {
+          startNext();
+        }
+        render();
+        if (!reducedMotion) requestAnimationFrame(frame);
+      }
+
+      if (!reducedMotion) requestAnimationFrame(frame);
+    })();
+  </script>
+  <script>
+    /* Art print controls — drive the halftone widget through data attributes */
+    (() => {
+      const stage = document.querySelector('[data-print-stage]');
+      if (!stage) return;
+
+      const tabs = [...document.querySelectorAll('[data-print-pattern]')];
+      const screenOut = document.querySelector('[data-print-screen]');
+      const size = document.querySelector('[data-print-size]');
+      const sizeOut = document.querySelector('[data-print-size-out]');
+      const contrast = document.querySelector('[data-print-contrast]');
+      const contrastOut = document.querySelector('[data-print-contrast-out]');
+      const SCREENS = {
+        dots: 'Dots \u00b7 45\u00b0',
+        lines: 'Lines \u00b7 0\u00b0',
+        waves: 'Waves \u00b7 0\u00b0',
+        cross: 'Cross-hatch \u00b7 45\u00b0',
+      };
+
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => {
+          const pattern = tab.dataset.printPattern;
+          if (!SCREENS[pattern]) return;
+          for (const other of tabs) other.setAttribute('aria-pressed', String(other === tab));
+          stage.dataset.pattern = pattern;
+          delete stage.dataset.angle;
+          if (screenOut) screenOut.textContent = SCREENS[pattern];
+          window.NovausHalftone?.replay(stage);
+        });
+      }
+
+      size?.addEventListener('input', () => {
+        stage.dataset.size = size.value;
+        if (sizeOut) sizeOut.textContent = size.value;
+      });
+
+      contrast?.addEventListener('input', () => {
+        const value = Number(contrast.value).toFixed(2);
+        stage.dataset.contrast = value;
+        if (contrastOut) contrastOut.textContent = value;
+      });
+    })();
+  </script>
+  <script src="assets/halftone-image.js?v=1" defer></script>
+  <script src="assets/fan-gallery.js?v=2" defer></script>
+  <script src="assets/radial-echo.js?v=1" defer></script>
+  <script src="assets/fractal-glass.js?v=1" defer></script>
+  <script src="assets/ascii-sweep-widget.js?v=12" defer></script>
+  <script src="assets/shadergradient-widget.js?v=4" defer></script>
+  <script>
+    /* Footer curve background — graphite WebGL flow (CurveGradientBg) */
+    (() => {
+      const canvas = document.getElementById('footer-curve');
+      const host = canvas?.closest('footer');
+      if (!canvas || !host) return;
+
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const COLORS = ['#0c0d0e', '#181a1d', '#2b2e33', '#464a52', '#6d737c', '#9ca2aa'];
+      const TWO_PI = Math.PI * 2;
+      const It = (f) => ((f % 628) / 628) * TWO_PI;
+      const computeTime = (f) => (0.5 * Math.PI) * (1 - Math.cos(It(f))) / 2;
+      const hexToRgb = (hex) => {
+        const n = parseInt(hex.slice(1), 16);
+        return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+      };
+
+      const VERT = `
+        attribute vec2 a_position;
+        void main() {
+          gl_Position = vec4(a_position, 0.0, 1.0);
+        }
+      `;
+
+      const FRAG = `
+        precision highp float;
+
+        uniform float u_time;
+        uniform vec2 u_resolution;
+        uniform float u_scale;
+
+        uniform vec3 u_color_0;
+        uniform vec3 u_color_1;
+        uniform vec3 u_color_2;
+        uniform vec3 u_color_3;
+        uniform vec3 u_color_4;
+        uniform vec3 u_color_5;
+
+        vec3 lut2(float t) {
+          if (t < 0.2) return mix(u_color_0, u_color_1, t / 0.2);
+          if (t < 0.4) return mix(u_color_1, u_color_2, (t - 0.2) / 0.2);
+          if (t < 0.6) return mix(u_color_2, u_color_3, (t - 0.4) / 0.2);
+          if (t < 0.8) return mix(u_color_3, u_color_4, (t - 0.6) / 0.2);
+          return mix(u_color_4, u_color_5, (t - 0.8) / 0.2);
+        }
+
+        void main() {
+          float mr = min(u_resolution.x, u_resolution.y);
+          vec2 uv = (gl_FragCoord.xy * 2.0 - u_resolution.xy) / mr;
+          vec2 sst = uv * u_scale;
+
+          float d = -u_time;
+          float a = 0.0;
+          for (float i = 0.0; i < 8.0; ++i) {
+            a -= cos(i + d - a * sst.x);
+            d += sin(sst.y * i + a);
+          }
+          d += u_time;
+
+          vec3 col = vec3(cos(sst * vec2(d, a)) * 0.6 + 0.4, cos(a + d) * 0.5 + 0.5);
+          col = cos(col * cos(vec3(d, a, 2.5)) * 0.5 + 0.5);
+
+          float f = clamp(col.r * col.r * col.b, 0.0, 1.0);
+          vec3 finalCol = lut2(f);
+
+          float noise = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.05;
+          finalCol += finalCol * noise;
+
+          gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      let gl = null, program = null, uTime = null, uRes = null;
+      let raf = 0, running = false, inView = false, last = 0;
+      let frame = reduce ? 314 : 0;
+
+      function compile(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error(log);
+        }
+        return shader;
+      }
+
+      function init() {
+        gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' }) ||
+             canvas.getContext('webgl', { antialias: false, alpha: false });
+        if (!gl) return false;
+
+        program = gl.createProgram();
+        gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(program));
+        }
+        gl.useProgram(program);
+
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+          -1, -1, 1, -1, -1, 1,
+          -1, 1, 1, -1, 1, 1,
+        ]), gl.STATIC_DRAW);
+
+        const posLoc = gl.getAttribLocation(program, 'a_position');
+        gl.enableVertexAttribArray(posLoc);
+        gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+        uTime = gl.getUniformLocation(program, 'u_time');
+        uRes = gl.getUniformLocation(program, 'u_resolution');
+        gl.uniform1f(gl.getUniformLocation(program, 'u_scale'), 0.85);
+        COLORS.forEach((hex, i) => {
+          const [r, g, b] = hexToRgb(hex);
+          gl.uniform3f(gl.getUniformLocation(program, 'u_color_' + i), r, g, b);
+        });
+        return true;
+      }
+
+      function render() {
+        if (!gl || !canvas.width || !canvas.height) return;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(program);
+        gl.uniform2f(uRes, canvas.width, canvas.height);
+        gl.uniform1f(uTime, computeTime(frame));
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      function resize() {
+        const rect = host.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const pw = Math.max(1, Math.round(rect.width * dpr));
+        const ph = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width === pw && canvas.height === ph) return;
+        canvas.width = pw;
+        canvas.height = ph;
+        render();
+      }
+
+      function tick(now) {
+        if (!running) return;
+        raf = requestAnimationFrame(tick);
+        if (!last) last = now;
+        const dt = Math.min((now - last) / 1000, 0.1);
+        last = now;
+        frame += dt * 36;
+        render();
+      }
+
+      function start() {
+        if (running || reduce || !gl || document.hidden) return;
+        running = true;
+        last = 0;
+        raf = requestAnimationFrame(tick);
+      }
+
+      function stop() {
+        if (!running) return;
+        running = false;
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+
+      try {
+        if (!init()) return;
+      } catch (err) {
+        console.warn('Footer curve background disabled:', err);
+        return;
+      }
+
+      resize();
+      new ResizeObserver(resize).observe(host);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stop();
+        else if (inView) start();
+      });
+
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        stop();
+      });
+      canvas.addEventListener('webglcontextrestored', () => {
+        try {
+          if (init()) { resize(); if (inView) start(); }
+        } catch (_) {}
+      });
+
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+          if (inView) {
+            resize();
+            if (reduce) render();
+            else start();
+          } else {
+            stop();
+          }
+        }, { rootMargin: '200px 0px', threshold: 0.01 }).observe(host);
+      } else {
+        inView = true;
+        start();
+      }
+    })();
+  </script>
+</body>
+</html>
